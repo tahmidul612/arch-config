@@ -34,6 +34,6 @@ row() { printf '%s%-14s%s %s%-26s%s %s\n' "$c_sec" "$1" "$c_off" "$c_key" "$2" "
     fi
 } | fzf --ansi --reverse --no-sort --exact --tiebreak=index \
         --prompt 'search> ' \
-        --header 'Type to filter (e.g. "split", "sidebar", "copy")  ·  Esc closes  ·  live* = from the running server' \
+        --header 'Type to filter (e.g. "split", "fingers", "copy")  ·  Esc closes  ·  live* = from the running server' \
         --bind 'enter:ignore' --no-info --color='header:#637777,prompt:#82aaff,pointer:#c792ea'
 exit 0

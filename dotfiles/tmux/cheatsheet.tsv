@@ -59,17 +59,6 @@ Nesting (SSH)	F12 again	Laptop tmux back on
 Nesting (SSH)	Ctrl-b Ctrl-b	Send one Ctrl-b to the inner tmux without toggling
 Nesting (SSH)	ssh HOST	Interactive SSH auto-attaches to session "main" (skip: NOTMUX=1)
 Nesting (SSH)	mosh HOST	Same auto-attach; Shift+Enter in Claude needs Ctrl-J instead over mosh
-Agent sidebar	Ctrl-b a	Toggle the Claude/agent sidebar in this window
-Agent sidebar	Ctrl-b A	Toggle the sidebar in all windows
-Agent sidebar	j / k	(in sidebar) Move selection
-Agent sidebar	Enter	(in sidebar) Jump to the selected agent pane
-Agent sidebar	h / l / Tab	(in sidebar) Filter by status: all / running / waiting / idle / error
-Agent sidebar	r	(in sidebar) Filter by repo
-Agent sidebar	Shift+Tab	(in sidebar) Bottom panel: Activity / Git
-Agent sidebar	n	(in sidebar) Spawn a new git worktree + Claude in a new window
-Agent sidebar	x	(in sidebar) Close a spawned pane (y also removes worktree + branch)
-Agent sidebar	Esc	(in sidebar) Return focus to your pane
-Agent sidebar	● ⏳ ✗	Status bar: Claude waiting on you / working / errored
 Fingers	Ctrl-b F	Hint mode: letters on paths, URLs, hashes, IPs, numbers
 Fingers	Ctrl-b J	Jump mode: hint letters move the copy-mode cursor there
 Fingers	a-z	(in hint mode) Copy that match to the clipboard
