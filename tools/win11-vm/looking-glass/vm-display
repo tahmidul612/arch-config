@@ -219,6 +219,9 @@ launch(){
   [ -n "$picset" ] && echo "$pic" > "$STATE/picture"
   local booted='' _
   step vm run
+  # QEMU (libvirt-qemu) reaches PipeWire through an ACL on the runtime dir; any
+  # later chmod of that dir zeroes the ACL mask and QEMU dies with "Host is down".
+  setfacl -m u:libvirt-qemu:x "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" 2>/dev/null || true
   if vm_running; then step vm skip "already running"
   elif virsh -c qemu:///system start "$VM" >/dev/null 2>&1; then booted=1; step vm ok started
   else step vm fail "virsh start failed"; echo "@done fail"; return 1; fi

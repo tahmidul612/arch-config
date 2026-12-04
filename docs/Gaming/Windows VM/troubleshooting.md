@@ -25,6 +25,10 @@ Not seen here. The documented fallbacks are the `RKL_TGL_ADL_RPL_GOPv17_igd.rom`
 
 `<maxphysaddr>` is missing or larger than the IOMMU width. See [Host preparation](host-prep.md#4-read-the-iommu-address-width).
 
+### The VM won't start: `Failed to connect to PipeWire instance: Host is down`
+
+QEMU can no longer enter `$XDG_RUNTIME_DIR`. Run `getfacl -p "$XDG_RUNTIME_DIR"`: if it shows `user:libvirt-qemu:--x #effective:---` with `mask::---`, something ran `chmod` on the directory after login, and the chmod cleared the ACL mask that [`vm-audio-acl`](audio.md#2-let-qemu-reach-your-pipewire-socket) set. Run `setfacl -m u:libvirt-qemu:x "$XDG_RUNTIME_DIR"` to set it again (the mask returns to `--x`). `vm-display` now sets the ACL again before each `virsh start`, so launching from its window fixes this on its own.
+
 ### The VNC password disappeared
 
 The XML was dumped without `--security-info` and redefined. Set the password again in the `<graphics type='vnc'>` element, and dump with `--security-info` from now on.
