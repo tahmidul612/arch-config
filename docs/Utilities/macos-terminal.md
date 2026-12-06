@@ -57,7 +57,18 @@ The Linux `kitty.conf` works on macOS nearly as-is: its `cmd+` shortcuts are ⌘
 macos_option_as_alt yes
 ```
 
+Use the **Mono** variant of the Nerd Font. kitty only offers monospaced fonts as the main font, and macOS doesn't count the plain `JetBrainsMono Nerd Font` as monospaced (its icons are double width), so kitty silently falls back to Menlo. `Nerd Font Mono` keeps the ligatures and fits each icon in one cell:
+
+```conf
+font_family family="JetBrainsMono Nerd Font Mono"
+```
+
+!!! warning "No trailing comments"
+    kitty only accepts comments on their own line. In `map cmd+c copy_to_clipboard  # Copy`, the `# Copy` becomes part of the action, which breaks the mapping and replaces the default, so ++cmd+c++, ++cmd+v++ and ++cmd+q++ stop working. On Linux these are Super shortcuts, so the mistake can go unnoticed there.
+
 Copy the theme files (`dark-theme.auto.conf`, `no-preference-theme.auto.conf`) and `ssh.conf` along with it. kitty on macOS reads `~/.config/kitty/` like on Linux.
+
+Check: run `kitty --debug-font-fallback` in kitty; the new window's log lists `JetBrainsMonoNFM-Regular` under "Text fonts", not Menlo.
 
 Check: in kitty, ++alt+left++ moves back a word in fish instead of typing a character.
 
