@@ -79,9 +79,12 @@ Use **8.5.0.08070**, patched to report itself as 9.5. Remote Play 9.5 crashes on
     ```
 
 4. Copy `C:\Program Files (x86)\Sony\PS Remote Play\RemotePlay.exe` somewhere safe, then run the patcher as administrator. It patches the installed exe and waits for a key press. Run without a console, it crashes at that prompt, but by then the patch is already applied.
-5. Check: `(Get-Item 'C:\Program Files (x86)\Sony\PS Remote Play\RemotePlay.exe').VersionInfo.FileVersion` is `9.5.0.8040`. The exe no longer carries Sony's signature, which is expected.
+5. Check: `(Get-Item 'C:\Program Files (x86)\Sony\PS Remote Play\RemotePlay.exe').VersionInfo.FileVersion` is Sony's current version (the patcher reads it from Sony's [`rp-version-win.json`](https://remoteplay.dl.playstation.net/remoteplay/module/win/rp-version-win.json); `9.5.0.8040` in November 2026, `9.5.1.11260` since 2026-12-03). The exe no longer carries Sony's signature, which is expected.
 
 Sign in with the PSN account and connect to the console over the internet as usual. No hosts-file block of Sony's update servers was added; it is only worth adding if the patched app starts losing its pairing.
+
+!!! warning "After Sony releases a new version"
+    When Sony publishes a newer Remote Play, the patched app makes you install it, and the new version crashes in this VM. Undo that by repeating steps 2 to 5 with the MSI already in `psrp-setup`: uninstall the new version, install 8.5 again, and run the patcher again, which stamps the new version number onto 8.5. This happened on 2026-12-03 (9.5.0 to 9.5.1.11260); 8.5 patched to 9.5.1 launches fine.
 
 !!! tip "Connecting"
     Close the phone's Remote Play session first; the console accepts one session at a time. Repeatedly connecting and disconnecting the remote console can leave it in a bad state, so make each connection count.

@@ -11,6 +11,8 @@ Remote Play 9.5 dies about 20 seconds after launch: Event Viewer shows Applicati
 
 Fix: use the [patched 8.5](windows-guest.md#ps-remote-play-85-patched). It runs fine in the same VM.
 
+If it worked before and stopped after Remote Play made you install an update, the update replaced the patched 8.5 (9.5.1.11260 crashed the same way on 2026-12-03). Install 8.5 again and run the patcher again; see [After Sony releases a new version](windows-guest.md#ps-remote-play-85-patched).
+
 ### The HDMI monitor stays dark after the Intel driver installs
 
 Fully stop and start the VM ([how](vm-definition.md#restarting-so-changes-apply)). A restart from inside Windows, or a hot driver install, is not enough.
@@ -147,7 +149,7 @@ What was tried and dropped, with the reason. None of these are steps to follow.
 | 8.5 from Sony's own URL | Failed: Sony now serves a 1-byte file there (MSI error 1620 through the bootstrapper). |
 | 8.5 from Uptodown | Failed: blocked by Cloudflare for automated download. |
 | 8.5.0.08070 MSI from the Internet Archive + version patcher | **Used.** Sony-signed MSI; the patcher makes it report 9.5. |
-| Hosts-file block of Sony's update servers | Not applied: no forced update with the patched version, and blocking the wrong host could break PSN sign-in. Add only if the pairing keeps resetting. |
+| Hosts-file block of Sony's update servers | Not applied: blocking the wrong host could break PSN sign-in. A new Sony release forces an update (it did on 2026-12-03); repatching 8.5 fixes that, so a block is only worth it if this happens often or the pairing keeps resetting. |
 
 ### Controller
 
