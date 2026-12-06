@@ -17,6 +17,8 @@ sudo pacman -S tmux fzf git
 paru -S sesh-bin          # optional: project/session picker on Ctrl-b S (uses zoxide)
 ```
 
+On macOS: `brew install tmux fzf git` (see [macOS terminal](macos-terminal.md)).
+
 !!! warning "Coming from byobu"
     tmux is installed as a *dependency* of byobu. Mark it explicit before removing byobu, or `pacman -Rns` takes tmux with it:
 

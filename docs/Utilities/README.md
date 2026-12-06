@@ -24,3 +24,4 @@
 - [x] Mosh | <https://mosh.org>
 - [x] tmux | <https://github.com/tmux/tmux>
 - [x] Herdr | <https://herdr.dev>
+- [x] [macOS terminal](macos-terminal.md): kitty, fish and tmux on the MacBook

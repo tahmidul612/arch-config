@@ -3,6 +3,7 @@
 # on any Arch machine; leaves out desktop and CachyOS-only bits (done notifications,
 # cachyos-rate-mirrors, grub, hwinfo, the fastfetch greeting).
 # Does nothing where the CachyOS config exists, so it is safe to install there too.
+# Also used on macOS, where the pacman/journald aliases at the end become brew ones.
 test -f /usr/share/cachyos-fish-config/cachyos-config.fish; and return
 
 fish_add_path ~/.local/bin ~/.cargo/bin
@@ -73,6 +74,13 @@ alias grep='grep --color=auto'
 alias tarnow='tar -acf '
 alias untar='tar -zxvf '
 alias wget='wget -c '
+
+# macOS (the laptop setup also uses this file): brew instead of pacman, no journald or ps f
+if test (uname) = Darwin
+    alias update='brew update && brew upgrade'
+    alias cleanup='brew autoremove && brew cleanup'
+    return
+end
 alias psmem='ps auxf | sort -nr -k 4'
 alias psmem10='ps auxf | sort -nr -k 4 | head -10'
 alias jctl='journalctl -p 3 -xb'

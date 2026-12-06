@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Install the shared fish setup for this user: Fisher plugins (fzf.fish, sponge, autopair, getopts),
 # key bindings, the starship prompt config, starship/zoxide init, and on plain Arch a port of the
-# CachyOS fish config (eza aliases, !! and !$, bat man pages, ...).
+# CachyOS fish config (eza aliases, !! and !$, bat man pages, ...). Also an `ssh` wrapper that uses
+# kitten ssh for the hosts in $kitten_ssh_hosts. Works on macOS too (adds Homebrew's PATH).
 #   ./dotfiles/install-fish.sh            install (backs up anything it replaces)
 #   ./dotfiles/install-fish.sh --dry-run  show what would change
-# Packages it uses but doesn't install: fish fzf fd bat starship zoxide eza.
+# Packages it uses but doesn't install: fish fzf fd bat starship zoxide eza
+# (macOS: brew install fish fzf fd bat starship zoxide eza).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 dry=false; [[ "${1:-}" == --dry-run ]] && dry=true
@@ -29,8 +31,10 @@ install_file() {  # src dest [mode]
     echo "${G}installed${N} $dest"
 }
 
+[[ "$(uname)" == Darwin ]] && install_file "$here/fish/conf.d/00-homebrew.fish" "$fish_dir/conf.d/00-homebrew.fish"
 install_file "$here/fish/conf.d/cachyos-compat.fish"            "$fish_dir/conf.d/cachyos-compat.fish"
 install_file "$here/fish/functions/fish_user_key_bindings.fish" "$fish_dir/functions/fish_user_key_bindings.fish"
+install_file "$here/fish/functions/ssh.fish"                    "$fish_dir/functions/ssh.fish"
 install_file "$here/starship/starship.toml"                     "$HOME/.config/starship.toml"
 if grep -qs 'starship init' "$fish_dir/config.fish"; then
     echo "${Y}skip${N}     $fish_dir/conf.d/starship-zoxide.fish (config.fish already runs starship init)"
@@ -58,4 +62,5 @@ fi
 # sponge: keep typos out of history, but only purge on exit and keep commands that once succeeded.
 # Set every run: sponge's install hook writes its own defaults first.
 fish -c 'set -U sponge_delay 2; set -U sponge_purge_only_on_exit true; set -U sponge_allow_previously_successful true'
+fish -c 'set -q kitten_ssh_hosts' || echo "${Y}kitten ssh${N} is off until you list hosts: fish -c 'set -U kitten_ssh_hosts <HOST> ...'"
 echo "${G}done${N}: open a new shell to load it."
