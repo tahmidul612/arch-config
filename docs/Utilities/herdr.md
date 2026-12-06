@@ -103,3 +103,88 @@ hc machine rm <HOST>      # forget it here; its terminals keep running there
 Adding a machine copies `hc` there and starts a core on it, which owns that machine's terminals, so they keep running while the laptop sleeps. On systemd hosts `hc` tries `loginctl enable-linger` so the core survives logout. If that is refused, run `sudo loginctl enable-linger -- <USER>` on the host.
 
 Before using remote panes, check how they interact with `tmux-ssh-attach.fish`: that snippet starts tmux in any interactive shell with `SSH_CONNECTION` set. If remote Herdr shells have it, they would land in tmux `main`, and agents there would show no status. Check with `env | grep SSH_` in a remote pane, and if it is set, make the snippet skip shells where `HC_TERMINAL_ID` is set.
+
+## Window title for time tracking
+
+Herdr's window title is always `Herdr`, so a time tracker that reads window titles (such as [ActivityWatch](https://activitywatch.net)) can't tell local work from work on a remote machine. The `machine-title` mod sets the OS window title to `<machine>: <space>`, for example `<VPS>: handbook` for a space on a remote machine and `local: handbook` for one on this computer. `<machine>` is the name from `hc machine ls`, not the SSH host name, so name the machine something the tracker's rules can match. The title holds only the machine and space name: no terminal titles, folders or commands.
+
+| File | Installs to | Purpose |
+| --- | --- | --- |
+| [`dotfiles/herdr-app/mods/machine-title/mod.json`](https://github.com/tahmidul612/arch-config/blob/main/dotfiles/herdr-app/mods/machine-title/mod.json) | `~/.config/herdr-app/mods/machine-title/` | `"place": "none"`, so Herdr doesn't dock it on its own |
+| [`dotfiles/herdr-app/mods/machine-title/main.js`](https://github.com/tahmidul612/arch-config/blob/main/dotfiles/herdr-app/mods/machine-title/main.js) | `~/.config/herdr-app/mods/machine-title/` | Calls `setWindowTitle` when the shown space changes, and resets it to `Herdr` when the mod closes |
+
+!!! note "Needs a Herdr with `setWindowTitle`"
+    Check with `grep setWindowTitle ~/.config/herdr-app/herdr.d.ts`. If nothing matches, update Herdr first. Only one mod may call `setWindowTitle`, since the last call wins: check with `grep -rl setWindowTitle ~/.config/herdr-app/mods --include=main.js` before adding this one.
+
+### Install
+
+1. Back up the app's folder. Every later step only edits files in it:
+    ```bash
+    cp -a ~/.config/herdr-app ~/.config/herdr-app.backup-$(date +%Y%m%d-%H%M%S)
+    ```
+2. Copy the mod, `mod.json` first: with `"place": "none"` in place, Herdr won't dock the mod into the layout by itself, which can wrap the layout's root and lose its title bar settings.
+    ```bash
+    mkdir -p ~/.config/herdr-app/mods/machine-title
+    cp dotfiles/herdr-app/mods/machine-title/mod.json ~/.config/herdr-app/mods/machine-title/
+    cp dotfiles/herdr-app/mods/machine-title/main.js ~/.config/herdr-app/mods/machine-title/
+    herdr-app check ~/.config/herdr-app/mods/machine-title   # "Check passed"
+    ```
+3. Add the mod to the layout you use. A mod only runs while it's part of the shown layout. `herdr-app status` names the layout. If it's a shipped one (`main`, `terminals`, `win98`), clone it first with `herdr-app do layout.clone '{"name":"main","as":"my-layout"}'`, because on its next start Herdr moves an edited shipped layout aside as `<name>-edited` and restores its own. A clone keeps your sizes and saved options but no longer gets Herdr's layout updates.
+4. In `~/.config/herdr-app/layouts/<layout>.json`, add this 1 px block as the last child of the `work` column, after the `status` block:
+    ```json
+    { "id": "machine-title", "type": "block", "size": { "px": 1 }, "content": { "mod": "machine-title" } }
+    ```
+    The block paints the theme's `chrome` color, the same as the status bar above it, so it doesn't show. In a layout cloned from `main`, don't put it in these two places:
+
+    - the root row: its `divider` would draw a 1 px line beside the block.
+    - the sidebar: `ctrl-shift-b` hides the sidebar, a hidden mod stops running, and the title would freeze.
+
+    Herdr picks up the change within a second; nothing needs restarting.
+
+### Check it
+
+```bash
+herdr-app status    # "errors" lists nothing new
+```
+
+Then read the real window title, first with a remote space shown, then with a local one. It should change from `<VPS>: …` to `local: …`. The title only changes when Herdr draws a frame. An idle, unfocused window may still show the old title until something redraws it. `herdr-app shot` forces a frame.
+
+=== "ActivityWatch"
+
+    With ActivityWatch running, ask its server for the latest window events:
+
+    ```bash
+    curl -s "http://localhost:5600/api/0/buckets/aw-watcher-window_$(hostname)/events?limit=5" | grep -o '"title": *"[^"]*"'
+    ```
+
+    While Herdr is focused, the newest event's title is `local: <space>` or `<VPS>: <space>`.
+
+=== "KDE Plasma (Wayland)"
+
+    Run a one-off KWin script that prints the caption of the Herdr window to the journal, then unloads itself. It changes nothing:
+
+    ```bash
+    echo 'for (const w of workspace.windowList()) if (w.resourceClass == "herdr-app") print("HERDRCAP " + w.caption);' > /tmp/herdrcap.js
+    herdr-app shot /tmp/herdr-shot.png >/dev/null      # force a frame
+    since=$(date '+%F %T')
+    id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript /tmp/herdrcap.js herdrcap)
+    qdbus6 org.kde.KWin /Scripting/Script$id org.kde.kwin.Script.run; sleep 1
+    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript herdrcap
+    journalctl --user --since "$since" -o cat | grep HERDRCAP   # HERDRCAP local: <space>
+    ```
+
+### Roll back
+
+Remove the block, then the mod. With the block gone, the mod closes and the title goes back to `Herdr` by itself:
+
+1. Delete the `machine-title` block from `~/.config/herdr-app/layouts/<layout>.json`. If you made no other layout edits since, copy that file back from the backup:
+    ```bash
+    cp ~/.config/herdr-app.backup-<TIME>/layouts/<layout>.json ~/.config/herdr-app/layouts/
+    ```
+2. Delete the mod:
+    ```bash
+    rm -r ~/.config/herdr-app/mods/machine-title
+    ```
+3. Check that `herdr-app status` shows no new errors and that the title reads `Herdr` again, using the steps above. Then delete the backup folder.
+
+If you switched to a clone only for this mod, `herdr-app do layout.switch '{"name":"main"}'` goes back to the shipped layout; the clone stays in `layouts/` until you delete it.
