@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "astro dev",
     "sync-fish": "node scripts/sync-fish.mjs",
-    "prebuild": "node scripts/sync-fish.mjs",
+    "prebuild": "node scripts/unshallow.mjs && node scripts/sync-fish.mjs",
     "build": "astro build",
     "preview": "astro preview"
   },

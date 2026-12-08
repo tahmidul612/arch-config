@@ -32,6 +32,7 @@ Astro Starlight source for a public Arch Linux / CachyOS setup guide, plus the s
 - Margin note (the reason behind a choice): `:::why[short label]` ... `:::` right after its paragraph; right column on wide screens, inline on phones.
 - A paragraph starting `Check:` renders as a CHECK line; numbered top-level lists render as `01`, `02` steps.
 - Frontmatter: `description:` is the one-liner on the home page index; optional `meta:` is the mono "tested on" line under the title.
+- Page dates come from git; after a bulk move or reformat of pages, add its full hash to `.git-blame-ignore-revs` so dates skip it.
 - Theme and motion: tokens in `src/styles/custom.css`, overrides in `src/components/`, GSAP in `src/scripts/motion.ts`, code blocks in `ec.config.mjs`; design context in `PRODUCT.md`.
 - Link other pages by site path with a trailing slash: `/gaming/windows-vm/display/#looking-glass`.
 - Single newlines are line breaks (`remark-breaks`): write each paragraph as one line.
