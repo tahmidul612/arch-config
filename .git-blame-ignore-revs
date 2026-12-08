@@ -1,0 +1,5 @@
+# Commits that moved or reformatted pages without changing what they say.
+# Page dates (src/lib/git-dates.ts) and `git blame` skip them. One full hash per line.
+
+# feat(site): move to Astro Starlight with the workbench redesign (#1)
+18b4e04e3c78dadd027f6a44b87e5901b2630720
