@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Record a Punktfunk game stream's performance and say what limits it.
+
+Usage: pf-perf [SECONDS] [--vram]
+  SECONDS  how long to record (default 300); play normally meanwhile
+  --vram   only print the current VRAM use per process, then exit
+
+Every second it samples the NVIDIA GPU (use, clock, power, VRAM) and the total CPU use.
+At the end it reads the host's stats capture (the game's real frame rate, one sample
+every ~2 s) for the same window and prints a summary, including GPU use while the fps
+was below 55 versus above it.
+"""
+import json, os, ssl, statistics as st, subprocess, sys, time, urllib.request
+
+CFG = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "punktfunk")
+
+
+def kv_file(name):
+    with open(os.path.join(CFG, name)) as f:
+        return f.read().strip().split("=", 1)[-1]
+
+
+def api(path, method="GET"):
+    url = kv_file("mgmt-endpoint") + "/api/v1" + path   # host's own self-signed cert
+    req = urllib.request.Request(url, method=method, headers={"Authorization": "Bearer " + kv_file("mgmt-token")})
+    with urllib.request.urlopen(req, context=ssl._create_unverified_context(), timeout=10) as r:
+        return json.load(r)
+
+
+def smi(query):
+    out = subprocess.run(["nvidia-smi", f"--query-{query}", "--format=csv,noheader,nounits"],
+                         capture_output=True, text=True, check=True).stdout
+    return [[c.strip() for c in line.split(",")] for line in out.splitlines() if line.strip()]
+
+
+def vram_table():
+    used, total = map(int, smi("gpu=memory.used,memory.total")[0])
+    out = subprocess.run(["nvidia-smi"], capture_output=True, text=True).stdout
+    rows = []
+    for line in out.split("Processes", 1)[-1].splitlines():
+        parts = line.strip("| ").split()
+        if len(parts) >= 3 and parts[0].isdigit() and parts[-1].endswith("MiB"):
+            pid, mib = parts[3] if len(parts) > 6 else parts[1], int(parts[-1][:-3])
+            try:
+                name = open(f"/proc/{pid}/comm").read().strip()
+            except OSError:
+                name = "?"
+            rows.append((mib, name, pid))
+    rows.sort(reverse=True)
+    print(f"VRAM {used}/{total} MiB used, {total - used} free; "
+          f"{used - sum(r[0] for r in rows)} MiB not attributed to a process (driver)")
+    for mib, name, pid in rows:
+        print(f"  {mib:6d} MiB  {name} ({pid})")
+
+
+def cpu_busy():
+    with open("/proc/stat") as f:
+        v = list(map(int, f.readline().split()[1:]))
+    return v[3] + v[4], sum(v)   # idle+iowait, total
+
+
+def q(a, p):
+    s = sorted(a)
+    return s[int(p * (len(s) - 1))]
+
+
+def main():
+    if "--vram" in sys.argv:
+        vram_table()
+        return
+    secs = int(next((a for a in sys.argv[1:] if a.isdigit()), 300))
+    api("/stats/capture/start", "POST")   # idempotent; arms the capture if nothing has
+    t0 = time.time() * 1000
+    gu, pw, vr, clk, cpu, ts = [], [], [], [], [], []
+    idle0, tot0 = cpu_busy()
+    print(f"recording {secs}s, play normally ...", flush=True)
+    while time.time() * 1000 - t0 < secs * 1000:
+        u, c, p, m = map(float, smi("gpu=utilization.gpu,clocks.gr,power.draw,memory.used")[0])
+        idle1, tot1 = cpu_busy()
+        cpu.append(100 * (1 - (idle1 - idle0) / max(tot1 - tot0, 1)))
+        idle0, tot0 = idle1, tot1
+        gu.append(u); clk.append(c); pw.append(p); vr.append(m); ts.append(time.time() * 1000)
+        time.sleep(1)
+    t1 = time.time() * 1000
+
+    live = api("/stats/capture/live")
+    base = live["meta"]["started_unix_ms"]
+    s = [x for x in live["samples"] if t0 <= base + x["t_ms"] <= t1 and x.get("fps", 0) > 0]
+    print(f"\nGPU use   avg {st.mean(gu):.0f}%  p10 {q(gu, .1):.0f}  p50 {q(gu, .5):.0f}; "
+          f"below 85% for {sum(x < 85 for x in gu) / len(gu) * 100:.0f}% of the time")
+    print(f"GPU clock {min(clk):.0f}-{max(clk):.0f} MHz, power avg {st.mean(pw):.0f} W max {max(pw):.0f} W, "
+          f"VRAM {min(vr):.0f}-{max(vr):.0f} MiB")
+    print(f"CPU total avg {st.mean(cpu):.0f}%  max {max(cpu):.0f}%")
+    if not s:
+        print("no stream samples in this window: is a stream running?")
+        return
+    fps = [x["fps"] for x in s]
+    print(f"game fps  avg {st.mean(fps):.1f}  p5 {q(fps, .05):.1f}  p50 {q(fps, .5):.1f}  "
+          f"<50 {sum(f < 50 for f in fps) / len(fps) * 100:.0f}%  >=58 {sum(f >= 58 for f in fps) / len(fps) * 100:.0f}%")
+    print(f"stream    rtt avg {st.mean(x.get('rtt_us', 0) for x in s) / 1000:.1f} ms, "
+          f"send_dropped {sum(x.get('send_dropped', 0) for x in s)}, {live['meta']['codec']} "
+          f"{live['meta']['width']}x{live['meta']['height']}")
+    lo, hi = [], []
+    for x in s:
+        t = base + x["t_ms"]
+        win = [g for g, tt in zip(gu, ts) if t - 2000 <= tt <= t]
+        if win:
+            (lo if x["fps"] < 55 else hi).append(st.mean(win))
+    if lo and hi:
+        print(f"GPU use while fps<55: {st.mean(lo):.0f}% (n={len(lo)}), while fps>=55: {st.mean(hi):.0f}% (n={len(hi)})")
+    print("fps timeline:", " ".join(f"{f:.0f}" for f in fps))
+    print()
+    vram_table()
+
+
+if __name__ == "__main__":
+    main()

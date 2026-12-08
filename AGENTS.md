@@ -15,6 +15,12 @@ MkDocs (Material) source for a public Arch Linux / CachyOS setup guide, plus the
 | Shell scripts | `uvx --from shellcheck-py shellcheck path/to/script.sh` |
 | Python scripts | `python -I -m py_compile path/to/script.py` |
 
+## Runbooks
+
+| Need | File |
+| --- | --- |
+| Game streaming: Punktfunk host, low fps, VRAM, pairing a device | `docs/Gaming/punktfunk.md` ("Tune a game to 60 fps"; tools in `tools/punktfunk/`) |
+
 ## Docs Conventions
 
 - Navigation follows the `docs/` folder tree; each folder's landing page is `README.md` (the only landing file in that folder).

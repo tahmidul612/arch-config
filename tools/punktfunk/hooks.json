@@ -1,0 +1,7 @@
+{
+  "hooks": [
+    { "on": "game.launching", "hold": true, "timeout_s": 40, "run": "$HOME/.local/bin/game-vram free" },
+    { "on": "game.exited", "run": "$HOME/.local/bin/game-vram restore" },
+    { "on": "host.started", "run": "$HOME/.local/bin/game-vram restore" }
+  ]
+}
