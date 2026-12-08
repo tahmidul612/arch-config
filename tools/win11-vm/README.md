@@ -1,6 +1,6 @@
 # win11-vm
 
-Helper files for the `win11` libvirt VM that runs Sony's PS Remote Play with the Intel iGPU passed through. The guide that explains every step is in [`docs/Gaming/Windows VM/`](../../docs/Gaming/Windows%20VM/README.md); this folder only holds the files it uses.
+Helper files for the `win11` libvirt VM that runs Sony's PS Remote Play with the Intel iGPU passed through. The guide that explains every step is in [`src/content/docs/gaming/Windows VM/`](../../src/content/docs/gaming/Windows%20VM/index.md); this folder only holds the files it uses.
 
 Nothing here contains secrets. Where a file needs a user, host or path from your machine it says `<USER>`, `<HOST>` or similar, or reads `$SUDO_USER`, `$XDG_RUNTIME_DIR` and the `VM` environment variable (default `win11`).
 

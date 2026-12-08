@@ -1,6 +1,6 @@
 # vm-launch
 
-"Windows VM" in the KDE app launcher: a Rust ([Tauri 2](https://tauri.app)) window that starts the win11 VM and sets up its display path through [`vm-display`](../looking-glass/vm-display). What it does and why: [docs/Gaming/Windows VM/launcher.md](../../../docs/Gaming/Windows%20VM/launcher.md).
+"Windows VM" in the KDE app launcher: a Rust ([Tauri 2](https://tauri.app)) window that starts the win11 VM and sets up its display path through [`vm-display`](../looking-glass/vm-display). What it does and why: [src/content/docs/gaming/Windows VM/launcher.md](../../../src/content/docs/gaming/Windows%20VM/launcher.md).
 
 ## Files
 

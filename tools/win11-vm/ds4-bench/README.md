@@ -1,6 +1,6 @@
 # ds4-bench
 
-Latency benchmark for the virtual DualShock 4 (`../ds4gadget.py`), and a Rust port of the gadget used to check whether a rewrite would lower it. The write-up is in [`docs/Gaming/Windows VM/input.md`](../../../docs/Gaming/Windows%20VM/input.md#latency-python-vs-rust).
+Latency benchmark for the virtual DualShock 4 (`../ds4gadget.py`), and a Rust port of the gadget used to check whether a rewrite would lower it. The write-up is in [`src/content/docs/gaming/Windows VM/input.mdx`](../../../src/content/docs/gaming/Windows%20VM/input.mdx#latency-python-vs-rust).
 
 ## Files
 

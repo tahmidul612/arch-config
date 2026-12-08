@@ -1,0 +1,90 @@
+---
+// A two-state light/dark toggle. It writes the same localStorage key Starlight's
+// ThemeProvider reads before first paint, so there is no flash on load.
+---
+
+<wb-theme-toggle>
+	<button type="button" class="wb-theme" aria-label="Switch to light theme">
+		<svg class="i-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+			<circle cx="12" cy="12" r="4"></circle>
+			<path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+		</svg>
+		<svg class="i-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+			<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"></path>
+		</svg>
+	</button>
+</wb-theme-toggle>
+
+<script>
+	const KEY = 'starlight-theme';
+	const current = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+
+	function label(btn: HTMLButtonElement) {
+		btn.setAttribute('aria-label', current() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+	}
+
+	class ThemeToggle extends HTMLElement {
+		connectedCallback() {
+			const btn = this.querySelector('button')!;
+			label(btn);
+			btn.addEventListener('click', () => {
+				const next = current() === 'dark' ? 'light' : 'dark';
+				document.documentElement.dataset.theme = next;
+				try {
+					localStorage.setItem(KEY, next);
+				} catch {}
+				document.querySelectorAll<HTMLButtonElement>('wb-theme-toggle button').forEach(label);
+				document.dispatchEvent(new CustomEvent('wb:theme', { detail: next }));
+			});
+		}
+	}
+	customElements.define('wb-theme-toggle', ThemeToggle);
+
+	// Follow the system while the reader has not picked a theme.
+	matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
+		let stored = '';
+		try {
+			stored = localStorage.getItem(KEY) ?? '';
+		} catch {}
+		if (stored) return;
+		document.documentElement.dataset.theme = e.matches ? 'light' : 'dark';
+		document.querySelectorAll<HTMLButtonElement>('wb-theme-toggle button').forEach(label);
+	});
+</script>
+
+<style>
+	.wb-theme {
+		display: grid;
+		place-items: center;
+		width: 2.5rem;
+		height: 2.5rem;
+		border: 1px solid transparent;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--wb-muted);
+		cursor: pointer;
+		transition:
+			color 150ms var(--wb-ease),
+			border-color 150ms var(--wb-ease);
+	}
+	.wb-theme:hover {
+		color: var(--wb-accent-hi);
+		border-color: var(--wb-rule);
+	}
+	.wb-theme:active svg {
+		transform: scale(0.9);
+	}
+	.wb-theme:focus-visible {
+		outline: 2px solid var(--wb-accent);
+		outline-offset: 2px;
+	}
+	.wb-theme svg {
+		grid-area: 1 / 1;
+		transition: transform 120ms var(--wb-ease);
+	}
+	/* Show the theme you would switch to. */
+	:global([data-theme='dark']) .i-moon,
+	:global([data-theme='light']) .i-sun {
+		display: none;
+	}
+</style>

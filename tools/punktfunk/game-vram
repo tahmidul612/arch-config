@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Free GPU memory (VRAM) for a game, then give it back afterwards.
+#   free     stop the GPU-hungry containers listed in the config, and restart the
+#            Plasma panel with Qt Quick drawn on the CPU (frees ~450 MiB on NVIDIA)
+#   restore  undo both: panel back on the GPU, start the containers `free` stopped
+# Punktfunk calls it from hooks.json (game.launching / game.exited / host.started).
+#
+# Config: ${XDG_CONFIG_HOME:-~/.config}/game-vram.conf, sourced as bash:
+#   GAME_VRAM_CONTAINERS=(my-llm-server my-tts-api)
+#   GAME_VRAM_PLASMA=1      # 0 leaves the panel alone
+set -u
+GAME_VRAM_CONTAINERS=()
+GAME_VRAM_PLASMA=1
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/game-vram.conf"
+# shellcheck source=/dev/null
+[ -r "$conf" ] && . "$conf"
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/game-vram.stopped"   # survives reboots
+log() { logger -t game-vram "$*"; echo "$*"; }
+
+# Runtime drop-in: /run is cleared at reboot, so a crash mid-game always comes back on the GPU.
+plasma_dropin="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/systemd/user/plasma-plasmashell.service.d/game-vram.conf"
+plasma_mode() {   # plasma_mode software|gpu
+  [ "$GAME_VRAM_PLASMA" = 1 ] || return 0
+  if [ "$1" = software ]; then
+    mkdir -p "$(dirname "$plasma_dropin")"
+    printf '[Service]\nEnvironment=QT_QUICK_BACKEND=software\n' > "$plasma_dropin"
+  else
+    [ -e "$plasma_dropin" ] || return 0
+    rm -f "$plasma_dropin"
+  fi
+  systemctl --user daemon-reload
+  systemctl --user is-active -q plasma-plasmashell && systemctl --user restart plasma-plasmashell && log "plasmashell -> $1 rendering"
+}
+
+case "${1:-}" in
+  free)
+    mkdir -p "$(dirname "$state")"
+    : > "$state"
+    for c in "${GAME_VRAM_CONTAINERS[@]}"; do
+      if [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" = true ]; then
+        docker stop -t 10 "$c" >/dev/null && echo "$c" >> "$state" && log "stopped $c"
+      fi
+    done
+    plasma_mode software ;;
+  restore)
+    plasma_mode gpu
+    if [ -s "$state" ]; then
+      while read -r c; do docker start "$c" >/dev/null && log "started $c"; done < "$state"
+    fi
+    rm -f "$state" ;;
+  *) echo "usage: game-vram free|restore" >&2; exit 2 ;;
+esac
