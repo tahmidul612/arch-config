@@ -1,0 +1,128 @@
+---
+// One-row header: Arch glyph + "archconfig", the page as a shell path, search, theme toggle.
+import config from 'virtual:starlight/user-config';
+import Search from 'virtual:starlight/components/Search';
+import SocialIcons from 'virtual:starlight/components/SocialIcons';
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
+
+const id = Astro.locals.starlightRoute.id.replace(/\/$/, '');
+const segments = id && id !== '404' ? id.split('/') : [];
+const crumbs = segments.map((name, i) => ({ name, href: `/${segments.slice(0, i + 1).join('/')}/` }));
+const shouldRenderSearch =
+	config.pagefind || config.components.Search !== '@astrojs/starlight/components/Search.astro';
+---
+
+<div class="wb-header">
+	<a href="/" class="wb-title" aria-label="archconfig, home">
+		<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+			<path d="M12 3 4 21l8-5 8 5z" stroke-linejoin="round"></path>
+		</svg>
+		<span translate="no">archconfig</span>
+	</a>
+	<nav class="wb-path" aria-label="Breadcrumb">
+		<span class="wb-path-inner">
+			<a href="/" class="wb-crumb">~</a>{
+				crumbs.map((c, i) =>
+					i === crumbs.length - 1 ? (
+						<>/<span class="wb-crumb is-current" aria-current="page">{c.name}</span></>
+					) : (
+						<>/<a href={c.href} class="wb-crumb">{c.name}</a></>
+					)
+				)
+			}
+		</span>
+	</nav>
+	<div class="wb-search print:hidden">{shouldRenderSearch && <Search />}</div>
+	<div class="wb-right sl-hidden md:sl-flex print:hidden">
+		<div class="sl-flex wb-social"><SocialIcons /></div>
+		<ThemeSelect />
+	</div>
+</div>
+
+<script>
+	import '../scripts/motion';
+</script>
+
+<style>
+	.wb-header {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		height: 100%;
+		min-width: 0;
+	}
+	.wb-title {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex: none;
+		min-height: 2.75rem;
+		padding-inline: 0.125rem;
+		color: var(--sl-color-white);
+		text-decoration: none;
+		font-family: var(--__sl-font-mono);
+		font-size: 0.9375rem;
+		font-weight: 500;
+	}
+	.wb-title svg {
+		color: var(--wb-accent);
+		transition: transform 200ms var(--wb-ease);
+	}
+	.wb-title:hover svg {
+		transform: translateY(-1px);
+	}
+	.wb-path {
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		/* Keep the end of a long path visible on narrow screens. */
+		direction: rtl;
+		text-align: left;
+		font-family: var(--__sl-font-mono);
+		font-size: 0.875rem;
+		color: var(--wb-muted);
+	}
+	.wb-path-inner {
+		direction: ltr;
+		unicode-bidi: isolate;
+	}
+	.wb-crumb {
+		display: inline-block;
+		padding-block: 0.75rem;
+		color: var(--wb-muted);
+		text-decoration: none;
+	}
+	a.wb-crumb:hover {
+		color: var(--wb-accent-hi);
+	}
+	.wb-crumb.is-current {
+		color: var(--sl-color-white);
+	}
+	.wb-search {
+		flex: none;
+		display: flex;
+	}
+	.wb-right {
+		flex: none;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.wb-social {
+		align-items: center;
+		gap: 0.5rem;
+	}
+	@media (min-width: 50rem) {
+		.wb-header {
+			gap: 1.25rem;
+		}
+		.wb-title {
+			/* Line the path up with the content column when there is a sidebar. */
+			min-width: calc(var(--sl-sidebar-width) - 2 * var(--sl-nav-pad-x));
+		}
+		:global(:root:not([data-has-sidebar])) .wb-title {
+			min-width: 0;
+		}
+	}
+</style>

@@ -1,7 +1,7 @@
 <!-- win11 domain as running on 2026-11-21 (virsh dumpxml with inactive and security-info). Redacted:
      UUID and MAC removed (libvirt generates new ones on define); VNC password removed (set your own
      or drop the VNC graphics); VM_DISK, VIRTIO_WIN_ISO and UID are placeholders to fill in.
-     runtimeDir must be the desktop user's XDG_RUNTIME_DIR. See docs/Gaming/Windows VM/vm-definition.md. -->
+     runtimeDir must be the desktop user's XDG_RUNTIME_DIR. See src/content/docs/gaming/Windows VM/vm-definition.md. -->
 <domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'>
   <name>win11</name>
   <metadata>

@@ -1,0 +1,27 @@
+# Old MkDocs URLs (folders kept their case and spaces) -> Starlight URLs
+/CachyOS/ /cachyos/ 301
+/Development%20Tools/ /development-tools/ 301
+/Development%20Tools/claude-assistant/ /development-tools/claude-assistant/ 301
+/Development%20Tools/claude-code/ /development-tools/claude-code/ 301
+/Development%20Tools/fish/ /development-tools/fish/ 301
+/Development%20Tools/git/ /development-tools/git/ 301
+/Gaming/ /gaming/ 301
+/Gaming/Windows%20VM/ /gaming/windows-vm/ 301
+/Gaming/Windows%20VM/audio/ /gaming/windows-vm/audio/ 301
+/Gaming/Windows%20VM/display/ /gaming/windows-vm/display/ 301
+/Gaming/Windows%20VM/host-prep/ /gaming/windows-vm/host-prep/ 301
+/Gaming/Windows%20VM/input/ /gaming/windows-vm/input/ 301
+/Gaming/Windows%20VM/launcher/ /gaming/windows-vm/launcher/ 301
+/Gaming/Windows%20VM/recording/ /gaming/windows-vm/recording/ 301
+/Gaming/Windows%20VM/rollback/ /gaming/windows-vm/rollback/ 301
+/Gaming/Windows%20VM/switching/ /gaming/windows-vm/switching/ 301
+/Gaming/Windows%20VM/troubleshooting/ /gaming/windows-vm/troubleshooting/ 301
+/Gaming/Windows%20VM/vm-definition/ /gaming/windows-vm/vm-definition/ 301
+/Gaming/Windows%20VM/windows-guest/ /gaming/windows-vm/windows-guest/ 301
+/Gaming/punktfunk/ /gaming/punktfunk/ 301
+/Gaming/vrr-nvidia/ /gaming/vrr-nvidia/ 301
+/Utilities/ /utilities/ 301
+/Utilities/herdr/ /utilities/herdr/ 301
+/Utilities/macos-terminal/ /utilities/macos-terminal/ 301
+/Utilities/mosh/ /utilities/mosh/ 301
+/Utilities/tmux/ /utilities/tmux/ 301

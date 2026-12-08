@@ -1,0 +1,835 @@
+/* ==========================================================================
+   Workbench theme for Starlight.
+   Warm graphite (dark) and warm paper (light), one amber accent, IBM Plex Sans
+   for prose and JetBrains Mono for anything you would type or read off a terminal.
+   ========================================================================== */
+
+/* ---------- Tokens ---------- */
+
+:root {
+	--wb-bg: oklch(21.8% 0.004 85);
+	--wb-panel: oklch(19.6% 0.004 85);
+	--wb-rule: oklch(31.5% 0.01 81);
+	--wb-text: oklch(92.7% 0.015 81);
+	--wb-intro: oklch(86.6% 0.018 81);
+	--wb-muted: oklch(69.9% 0.021 80);
+	--wb-nav: oklch(83.5% 0.018 81);
+	--wb-raised: oklch(27.1% 0.012 78);
+	--wb-accent: oklch(76.1% 0.132 68);
+	--wb-accent-hi: oklch(83.9% 0.102 73);
+	--wb-code: oklch(17.8% 0.003 68);
+	--wb-code-rule: oklch(27.5% 0.007 68);
+	--wb-comment: oklch(61% 0.021 80);
+	--wb-check-bg: oklch(78.5% 0.094 135);
+	--wb-check-fg: oklch(21.8% 0.004 85);
+	--wb-margin: oklch(76% 0.02 80);
+
+	--wb-note-bg: oklch(26.5% 0.022 79);
+	--wb-note-bd: oklch(36.2% 0.042 78);
+	--wb-note-fg: var(--wb-accent);
+	--wb-tip-bg: oklch(26% 0.03 140);
+	--wb-tip-bd: oklch(37% 0.05 140);
+	--wb-tip-fg: oklch(80% 0.1 140);
+	--wb-caution-bg: oklch(27% 0.04 45);
+	--wb-caution-bd: oklch(39% 0.07 45);
+	--wb-caution-fg: oklch(79% 0.12 50);
+	--wb-danger-bg: oklch(26% 0.05 25);
+	--wb-danger-bd: oklch(39% 0.09 25);
+	--wb-danger-fg: oklch(76% 0.13 25);
+
+	--wb-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+	/* Starlight mapping */
+	--sl-color-white: var(--wb-text);
+	--sl-color-gray-1: var(--wb-text);
+	--sl-color-gray-2: var(--wb-intro);
+	--sl-color-gray-3: var(--wb-muted);
+	--sl-color-gray-4: oklch(55% 0.018 80);
+	--sl-color-gray-5: var(--wb-rule);
+	--sl-color-gray-6: var(--wb-raised);
+	--sl-color-black: var(--wb-bg);
+	--sl-color-accent-low: var(--wb-note-bg);
+	--sl-color-accent: var(--wb-accent);
+	--sl-color-accent-high: var(--wb-accent-hi);
+	--sl-color-text: var(--wb-intro);
+	--sl-color-text-accent: var(--wb-accent);
+	--sl-color-text-invert: var(--wb-bg);
+	--sl-color-bg: var(--wb-bg);
+	--sl-color-bg-nav: var(--wb-panel);
+	--sl-color-bg-sidebar: var(--wb-panel);
+	--sl-color-bg-inline-code: var(--wb-raised);
+	--sl-color-bg-accent: var(--wb-accent);
+	--sl-color-hairline-light: var(--wb-rule);
+	--sl-color-hairline: var(--wb-rule);
+	--sl-color-hairline-shade: var(--wb-rule);
+	--sl-color-backdrop-overlay: oklch(15% 0.004 85 / 0.7);
+
+	--sl-font: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+	--sl-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+	--sl-line-height: 1.6;
+	--sl-line-height-headings: 1.2;
+	--sl-text-h1: clamp(1.875rem, 1.4rem + 1.6vw, 2.25rem);
+	--sl-text-h2: 1.5rem;
+	--sl-text-h3: 1.1875rem;
+	--sl-text-h4: 1.0625rem;
+	--sl-text-h5: 1rem;
+	--sl-menu-button-size: 2.75rem;
+	--sl-content-width: 45rem;
+}
+
+:root[data-theme='light'] {
+	--wb-bg: oklch(95.9% 0.01 82);
+	--wb-panel: oklch(93% 0.016 83);
+	--wb-rule: oklch(85.1% 0.024 82);
+	--wb-text: oklch(25% 0.009 75);
+	--wb-intro: oklch(33.2% 0.014 76);
+	--wb-muted: oklch(50.4% 0.021 78);
+	--wb-nav: oklch(34.4% 0.012 72);
+	--wb-raised: oklch(88.5% 0.027 82);
+	--wb-accent: oklch(53.7% 0.124 57);
+	--wb-accent-hi: oklch(43.9% 0.099 58);
+	--wb-code: oklch(98% 0.009 85);
+	--wb-code-rule: oklch(89.7% 0.022 83);
+	--wb-comment: oklch(55.4% 0.02 73);
+	--wb-check-bg: oklch(47.5% 0.1 148);
+	--wb-check-fg: oklch(95.9% 0.01 82);
+	--wb-margin: oklch(40.6% 0.017 74);
+
+	--wb-note-bg: oklch(92.5% 0.036 80);
+	--wb-note-bd: oklch(84.7% 0.062 81);
+	--wb-note-fg: oklch(45% 0.11 57);
+	--wb-tip-bg: oklch(93% 0.035 140);
+	--wb-tip-bd: oklch(83% 0.06 140);
+	--wb-tip-fg: oklch(42% 0.1 145);
+	--wb-caution-bg: oklch(93% 0.035 50);
+	--wb-caution-bd: oklch(83% 0.08 50);
+	--wb-caution-fg: oklch(47% 0.13 45);
+	--wb-danger-bg: oklch(93.5% 0.03 25);
+	--wb-danger-bd: oklch(82% 0.08 25);
+	--wb-danger-fg: oklch(48% 0.16 25);
+
+	--sl-color-gray-4: oklch(65% 0.018 78);
+	--sl-color-gray-7: var(--wb-panel);
+	--sl-color-backdrop-overlay: oklch(30% 0.01 80 / 0.35);
+}
+
+/* ---------- Base ---------- */
+
+body {
+	background: var(--wb-bg);
+	font-feature-settings: 'kern', 'liga';
+}
+
+::selection {
+	background: color-mix(in oklch, var(--wb-accent) 35%, transparent);
+}
+
+:focus-visible {
+	outline: 2px solid var(--wb-accent);
+	outline-offset: 2px;
+}
+
+code,
+kbd,
+pre {
+	font-feature-settings: 'kern', 'liga';
+	font-variant-ligatures: normal;
+}
+
+/* ---------- Header ---------- */
+
+.page > .header {
+	background: var(--wb-panel);
+	border-bottom: 1px solid var(--wb-rule);
+}
+
+site-search button[data-open-modal] {
+	min-height: 2.5rem;
+	border: 1px solid var(--wb-rule);
+	border-radius: 6px;
+	background: var(--wb-bg);
+	color: var(--wb-muted);
+	font-size: 0.875rem;
+	transition:
+		border-color 150ms var(--wb-ease),
+		color 150ms var(--wb-ease);
+}
+site-search button[data-open-modal]:hover {
+	border-color: color-mix(in oklch, var(--wb-accent) 55%, var(--wb-rule));
+	color: var(--wb-text);
+}
+site-search button[data-open-modal] > kbd {
+	font-family: var(--__sl-font-mono);
+	font-size: 0.75rem;
+	gap: 0.125rem;
+	background: transparent;
+}
+site-search button[data-open-modal] > kbd kbd {
+	border: 1px solid var(--wb-rule);
+	border-radius: 4px;
+	padding: 0 0.3rem;
+	background: var(--wb-panel);
+	color: var(--wb-muted);
+}
+@media (max-width: 49.99rem) {
+	site-search button[data-open-modal] > kbd {
+		display: none !important;
+	}
+	site-search button[data-open-modal] {
+		width: 2.75rem;
+		height: 2.75rem;
+		justify-content: center;
+		padding: 0;
+		border-color: transparent;
+		background: transparent;
+	}
+}
+@media (min-width: 50rem) {
+	site-search button[data-open-modal] {
+		width: 15rem;
+		max-width: 100%;
+	}
+}
+
+/* Mobile menu button: a 44px target. */
+button.sl-menu-button {
+	border-radius: 6px;
+	padding: 0.625rem;
+	background: transparent;
+	box-shadow: none;
+	color: var(--wb-text);
+}
+button.sl-menu-button:hover {
+	color: var(--wb-accent-hi);
+}
+
+/* ---------- Sidebar ---------- */
+
+.sidebar-pane {
+	background: var(--wb-panel);
+	border-inline-end: 1px solid var(--wb-rule);
+}
+.sidebar-content {
+	position: relative;
+	padding-top: 1.25rem;
+}
+.sidebar-content ul.top-level > li + li {
+	margin-top: 0.75rem;
+}
+/* Group headings read like directories: mono, lower case, a trailing slash. */
+.sidebar-content summary .group-label .large,
+.sidebar-content ul.top-level > li > a.large {
+	font-family: var(--__sl-font-mono);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	text-transform: lowercase;
+	color: var(--wb-muted);
+}
+.sidebar-content summary .group-label .large::after {
+	content: '/';
+}
+.sidebar-content ul ul summary .group-label span {
+	font-family: var(--__sl-font-mono);
+	font-size: 0.8125rem;
+	text-transform: lowercase;
+	color: var(--wb-muted);
+}
+.sidebar-content ul ul summary .group-label span::after {
+	content: '/';
+}
+.sidebar-content summary {
+	padding-block: 0.25rem;
+}
+.sidebar-content summary .caret {
+	color: var(--wb-muted);
+}
+.sidebar-content a {
+	position: relative;
+	z-index: 1;
+	padding: 0.3125rem 0.5rem 0.3125rem 1.375rem;
+	border-radius: 5px;
+	font-size: 0.9375rem;
+	line-height: 1.4;
+	color: var(--wb-nav);
+	transition:
+		color 120ms var(--wb-ease),
+		background-color 120ms var(--wb-ease);
+}
+.sidebar-content ul.top-level > li > a.large {
+	padding-inline-start: 0.5rem;
+}
+.sidebar-content a:hover {
+	color: var(--wb-text);
+	background: color-mix(in oklch, var(--wb-raised) 55%, transparent);
+}
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover {
+	background: var(--wb-raised);
+	color: var(--wb-text);
+	font-weight: 500;
+}
+.sidebar-content a[aria-current='page']::before {
+	content: '';
+	position: absolute;
+	left: 0.5625rem;
+	top: 50%;
+	width: 6px;
+	height: 6px;
+	margin-top: -3px;
+	border-radius: 50%;
+	background: var(--wb-accent);
+}
+/* With JS, a separate marker draws the raised background and dot, so it can glide. */
+.wb-js .sidebar-content a[aria-current='page'],
+.wb-js .sidebar-content a[aria-current='page']:hover {
+	background: transparent;
+}
+.wb-js .sidebar-content a[aria-current='page']::before {
+	content: none;
+}
+.nav-marker {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 0;
+	visibility: hidden;
+	border-radius: 5px;
+	background: var(--wb-raised);
+	pointer-events: none;
+}
+.nav-marker::before {
+	content: '';
+	position: absolute;
+	left: 0.5625rem;
+	top: 50%;
+	width: 6px;
+	height: 6px;
+	margin-top: -3px;
+	border-radius: 50%;
+	background: var(--wb-accent);
+}
+.sidebar-content ul ul li {
+	border-inline-start-color: var(--wb-rule);
+}
+
+/* ---------- Page title area ---------- */
+
+.content-panel {
+	border-top-color: var(--wb-rule);
+}
+.content-panel + .content-panel {
+	border-top: 1px solid var(--wb-rule);
+}
+
+/* ---------- Table of contents ---------- */
+
+.right-sidebar {
+	border-inline-start-color: var(--wb-rule);
+}
+starlight-toc h2,
+mobile-starlight-toc .toggle {
+	font-family: var(--__sl-font-mono);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	text-transform: lowercase;
+	color: var(--wb-muted);
+}
+starlight-toc nav > ul {
+	position: relative;
+	padding-inline-start: 0.875rem;
+}
+starlight-toc a {
+	display: flex;
+	align-items: center;
+	min-height: 1.75rem;
+	font-size: 0.875rem;
+	line-height: 1.35;
+	color: var(--wb-muted);
+	transition: color 120ms var(--wb-ease);
+}
+starlight-toc a:hover {
+	color: var(--wb-text);
+}
+starlight-toc a[aria-current='true'],
+starlight-toc a[aria-current='true']:hover {
+	color: var(--wb-text);
+}
+.toc-marker {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 3px;
+	border-radius: 2px;
+	background: var(--wb-accent);
+	visibility: hidden;
+	pointer-events: none;
+}
+mobile-starlight-toc nav {
+	background: var(--wb-panel);
+	border-bottom-color: var(--wb-rule);
+}
+mobile-starlight-toc summary {
+	min-height: 2.75rem;
+}
+mobile-starlight-toc .display-current {
+	color: var(--wb-text);
+}
+mobile-starlight-toc .dropdown {
+	background: var(--wb-panel);
+	border-color: var(--wb-rule);
+}
+mobile-starlight-toc .dropdown a {
+	min-height: 2.75rem;
+	display: flex;
+	align-items: center;
+}
+
+/* ---------- Prose ---------- */
+
+.sl-markdown-content {
+	color: var(--wb-intro);
+}
+.sl-markdown-content :is(h2, h3, h4, h5) {
+	color: var(--wb-text);
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+.sl-markdown-content h2 {
+	margin-top: 2.5rem;
+}
+.sl-markdown-content :is(h3, h4) {
+	margin-top: 1.75rem;
+}
+.sl-markdown-content a:not(:where(.not-content *)) {
+	color: var(--wb-accent);
+	text-underline-offset: 0.18em;
+	text-decoration-thickness: 1px;
+	text-decoration-color: color-mix(in oklch, var(--wb-accent) 45%, transparent);
+	transition:
+		color 120ms var(--wb-ease),
+		text-decoration-color 120ms var(--wb-ease);
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+	color: var(--wb-accent-hi);
+	text-decoration-color: currentColor;
+}
+.sl-markdown-content :not(pre) > code:not(:where(.not-content *)) {
+	padding: 0.1em 0.35em;
+	border-radius: 4px;
+	background: var(--wb-raised);
+	color: var(--wb-text);
+	font-size: 0.875em;
+}
+kbd,
+.sl-markdown-content kbd {
+	display: inline-block;
+	padding: 0.05em 0.4em;
+	border: 1px solid var(--wb-rule);
+	border-bottom-width: 2px;
+	border-radius: 4px;
+	background: var(--wb-panel);
+	color: var(--wb-text);
+	font-family: var(--__sl-font-mono);
+	font-size: 0.8125em;
+	line-height: 1.4;
+}
+.sl-markdown-content strong {
+	color: var(--wb-text);
+	font-weight: 600;
+}
+.sl-markdown-content blockquote {
+	border-inline-start: 0;
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--wb-rule);
+	border-radius: 6px;
+	background: var(--wb-panel);
+	color: var(--wb-intro);
+	font-style: normal;
+}
+.sl-markdown-content hr {
+	border-color: var(--wb-rule);
+}
+.sl-markdown-content table {
+	font-size: 0.9375rem;
+}
+.sl-markdown-content :is(th, td) {
+	border-color: var(--wb-rule);
+	padding: 0.5rem 0.75rem;
+}
+.sl-markdown-content th {
+	background: var(--wb-panel);
+	color: var(--wb-text);
+	font-weight: 600;
+}
+.sl-markdown-content details {
+	border: 1px solid var(--wb-rule);
+	border-radius: 6px;
+	padding: 0.5rem 1rem;
+	background: var(--wb-panel);
+}
+.sl-markdown-content details > summary {
+	cursor: pointer;
+	color: var(--wb-text);
+	font-weight: 500;
+	min-height: 2rem;
+}
+
+/* Top-level ordered lists are procedures: mono, zero-padded step numbers in the accent. */
+.sl-markdown-content > ol {
+	list-style: none;
+	padding-inline-start: 0;
+	counter-reset: step;
+}
+.sl-markdown-content > ol > li {
+	position: relative;
+	padding-inline-start: 2.375rem;
+	counter-increment: step;
+}
+.sl-markdown-content > ol > li::before {
+	content: counter(step, decimal-leading-zero);
+	position: absolute;
+	left: 0;
+	top: 0.1em;
+	font-family: var(--__sl-font-mono);
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--wb-accent);
+}
+.sl-markdown-content > ol > li + li {
+	margin-top: 0.625rem;
+}
+
+/* CHECK line after a command: how to tell the step worked. */
+.sl-markdown-content .check-line {
+	display: flex;
+	gap: 0.75rem;
+	align-items: baseline;
+}
+.check-badge {
+	flex: none;
+	padding: 0.0625rem 0.4375rem;
+	border-radius: 4px;
+	background: var(--wb-check-bg);
+	color: var(--wb-check-fg);
+	font-family: var(--__sl-font-mono);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	line-height: 1.6;
+	text-transform: uppercase;
+	transform: translateY(-0.0625rem);
+}
+.check-text {
+	min-width: 0;
+}
+
+/* ---------- Asides: a full tint and a full border, never a side stripe ---------- */
+
+.starlight-aside {
+	--wb-aside-bg: var(--wb-note-bg);
+	--wb-aside-bd: var(--wb-note-bd);
+	--wb-aside-fg: var(--wb-note-fg);
+	padding: 0.875rem 1rem;
+	border: 1px solid var(--wb-aside-bd);
+	border-radius: 6px;
+	background: var(--wb-aside-bg);
+	color: var(--wb-text);
+}
+.starlight-aside--tip {
+	--wb-aside-bg: var(--wb-tip-bg);
+	--wb-aside-bd: var(--wb-tip-bd);
+	--wb-aside-fg: var(--wb-tip-fg);
+}
+.starlight-aside--caution {
+	--wb-aside-bg: var(--wb-caution-bg);
+	--wb-aside-bd: var(--wb-caution-bd);
+	--wb-aside-fg: var(--wb-caution-fg);
+}
+.starlight-aside--danger {
+	--wb-aside-bg: var(--wb-danger-bg);
+	--wb-aside-bd: var(--wb-danger-bd);
+	--wb-aside-fg: var(--wb-danger-fg);
+}
+.starlight-aside__title {
+	font-size: 1rem;
+	color: var(--wb-aside-fg);
+}
+.starlight-aside__icon {
+	font-size: 1.125em;
+}
+.starlight-aside__content a {
+	color: var(--wb-aside-fg);
+}
+.starlight-aside__content :not(pre) > code {
+	background: color-mix(in oklch, var(--wb-aside-bd) 55%, transparent);
+}
+
+/* ---------- Margin notes (:::why[label]) ---------- */
+
+.why-note {
+	display: block;
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--wb-rule);
+	border-radius: 6px;
+	background: var(--wb-panel);
+	color: var(--wb-margin);
+	font-size: 0.9375rem;
+	line-height: 1.55;
+}
+.why-label {
+	display: block;
+	margin-bottom: 0.25rem;
+	font-family: var(--__sl-font-mono);
+	font-size: 0.75rem;
+	font-weight: 500;
+	color: var(--wb-accent);
+}
+.why-body {
+	display: block;
+}
+/* Wide screens: the notes sit in the right column beside their paragraph (positioned by motion.ts). */
+.wb-margin .sl-markdown-content {
+	position: relative;
+}
+.wb-margin .sl-markdown-content .why-note {
+	position: absolute;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	font-size: 0.875rem;
+}
+.wb-margin .right-sidebar-container {
+	border-inline-start: 1px solid var(--wb-rule);
+}
+.wb-margin .right-sidebar {
+	position: static;
+	height: auto;
+	padding-top: 0;
+	overflow: visible;
+	border-inline-start: 0;
+}
+
+/* ---------- Code blocks ---------- */
+
+.expressive-code .frame {
+	--flash: 0;
+	border-radius: 6px;
+	box-shadow: 0 0 0 1px color-mix(in oklch, var(--wb-accent) calc(var(--flash) * 100%), transparent);
+}
+.expressive-code .frame.is-terminal .header {
+	justify-content: flex-start;
+	padding-inline: 1rem 6rem;
+	min-height: 2.125rem;
+	font-family: var(--__sl-font-mono);
+}
+.expressive-code .frame.is-terminal .header::before {
+	display: none;
+}
+.expressive-code .frame.is-terminal .header .title {
+	font-size: 0.75rem;
+	color: var(--wb-muted);
+}
+/* Prompt on command lines (marked by the terminal plugin in ec.config.mjs). It is never copied. */
+.expressive-code .ec-line.cmd .code::before {
+	content: '❯ ';
+	color: var(--wb-accent);
+	user-select: none;
+}
+/* Copy button: in the terminal header bar, with a word next to the icon. */
+.expressive-code .frame.is-terminal .copy {
+	inset-block-start: 0;
+	inset-inline-end: 0.25rem;
+	height: 2.125rem;
+	display: flex;
+	align-items: center;
+}
+.expressive-code .copy button {
+	opacity: 1;
+	border-radius: 4px;
+}
+.expressive-code .frame.is-terminal .copy button {
+	width: auto;
+	height: 1.75rem;
+	padding-inline: 0.5rem 0.625rem;
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--wb-muted);
+}
+.expressive-code .frame.is-terminal .copy button::before {
+	display: none;
+}
+.expressive-code .frame.is-terminal .copy button::after {
+	content: 'Copy';
+	position: static;
+	order: 2;
+	width: auto;
+	height: auto;
+	-webkit-mask: none;
+	mask: none;
+	background: none;
+	font-family: var(--__sl-font-mono);
+	font-size: 0.75rem;
+	line-height: 1;
+	color: inherit;
+}
+.expressive-code .frame.is-terminal .copy button div {
+	position: static;
+	order: 1;
+	width: 0.875rem;
+	height: 0.875rem;
+	border: 0;
+	opacity: 1;
+	background: currentColor;
+	-webkit-mask: var(--wb-icon-copy) center / contain no-repeat;
+	mask: var(--wb-icon-copy) center / contain no-repeat;
+	inset: auto;
+}
+.expressive-code .frame.is-terminal .copy button:hover {
+	color: var(--wb-text);
+	border-color: var(--wb-rule);
+	background: transparent;
+}
+.expressive-code .frame.is-terminal.is-copied .copy button {
+	color: var(--wb-check-bg);
+}
+.expressive-code .frame.is-terminal.is-copied .copy button::after {
+	content: 'Copied';
+}
+.expressive-code .frame.is-terminal.is-copied .copy button div {
+	-webkit-mask-image: var(--wb-icon-check);
+	mask-image: var(--wb-icon-check);
+}
+.expressive-code .frame.is-terminal .copy .feedback {
+	display: none;
+}
+:root {
+	--wb-icon-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='13' height='13' rx='2'/%3E%3Cpath d='M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3'/%3E%3C/svg%3E");
+	--wb-icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12.5 5 5L20 6.5'/%3E%3C/svg%3E");
+}
+
+/* ---------- Tabs ---------- */
+
+starlight-tabs [role='tablist'] {
+	position: relative;
+	border-bottom: 1px solid var(--wb-rule);
+}
+starlight-tabs [role='tab'] {
+	font-family: var(--__sl-font-mono);
+	font-size: 0.875rem;
+	color: var(--wb-muted);
+	min-height: 2.75rem;
+	display: flex;
+	align-items: center;
+}
+starlight-tabs [role='tab'][aria-selected='true'] {
+	color: var(--wb-text);
+	font-weight: 500;
+	border-color: var(--wb-accent);
+}
+starlight-tabs [role='tablist'].has-marker [role='tab'] {
+	border-bottom-color: transparent;
+}
+.tab-marker {
+	position: absolute;
+	left: 0;
+	bottom: -1px;
+	height: 2px;
+	width: 0;
+	border-radius: 1px;
+	background: var(--wb-accent);
+	pointer-events: none;
+}
+
+/* Heading anchor links and the edit link: at least a 24px target. */
+.sl-anchor-link {
+	min-height: 1.5rem;
+	min-width: 1.5rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+footer .meta a {
+	min-height: 2rem;
+	align-items: center;
+}
+
+/* ---------- Footer ---------- */
+
+.pagination-links a {
+	border-color: var(--wb-rule);
+	border-radius: 6px;
+	box-shadow: none;
+	transition: border-color 150ms var(--wb-ease);
+}
+.pagination-links a:hover {
+	border-color: color-mix(in oklch, var(--wb-accent) 60%, var(--wb-rule));
+}
+.pagination-links .link-title {
+	color: var(--wb-text);
+}
+
+/* ---------- Mobile type floor ---------- */
+
+@media (max-width: 49.99rem) {
+	.page-meta,
+	.why-label,
+	.check-badge,
+	.expressive-code .frame.is-terminal .header .title,
+	.expressive-code .frame.is-terminal .copy button::after {
+		font-size: 0.75rem;
+	}
+}
+
+/* ---------- Page changes: the content rises 6px into place, the frame stays put ---------- */
+
+@view-transition {
+	navigation: auto;
+}
+.main-frame {
+	view-transition-name: wb-main;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+}
+::view-transition-old(wb-main) {
+	animation: 90ms ease-in both wb-fade-out;
+}
+::view-transition-new(wb-main) {
+	animation: 220ms var(--wb-ease) both wb-rise;
+}
+@keyframes wb-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes wb-rise {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	@view-transition {
+		navigation: none;
+	}
+	*,
+	*::before,
+	*::after {
+		transition-duration: 0.01ms !important;
+	}
+}
+
+/* Home: the splash template's empty title panel goes away. */
+body:has(.home) .content-panel:not(:has(.home)) {
+	display: none;
+}
+body:has(.home) .content-panel {
+	border-top: 0;
+}

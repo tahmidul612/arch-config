@@ -1,3 +1,3 @@
 *.py linguist-detectable=false
 *.md linguist-detectable=true
-docs/** linguist-documentation=true
+src/content/docs/** linguist-documentation=true

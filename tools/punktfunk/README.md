@@ -1,6 +1,6 @@
 # punktfunk
 
-Helpers for the Punktfunk game-streaming host. The guide that explains them is [`docs/Gaming/punktfunk.md`](../../docs/Gaming/punktfunk.md).
+Helpers for the Punktfunk game-streaming host. The guide that explains them is [`src/content/docs/gaming/punktfunk.md`](../../src/content/docs/gaming/punktfunk.md).
 
 Nothing here contains secrets or machine-specific names: the containers `game-vram` stops come from `~/.config/game-vram.conf`, and `pf-perf` reads the management URL and token from `~/.config/punktfunk/`.
 

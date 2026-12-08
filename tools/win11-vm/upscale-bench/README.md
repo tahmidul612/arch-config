@@ -1,6 +1,6 @@
 # upscale-bench
 
-Tests that decided how lg mode shows the VM: a 1080p guest upscaled by the Looking Glass client (FSR 1, CAS, linear, nearest) against a 4K guest, for a simulated PS Remote Play stream, plus its cost and frame rate. The write-up and results are in [`docs/Gaming/Windows VM/display.md`](../../../docs/Gaming/Windows%20VM/display.md#resolution-and-upscaling).
+Tests that decided how lg mode shows the VM: a 1080p guest upscaled by the Looking Glass client (FSR 1, CAS, linear, nearest) against a 4K guest, for a simulated PS Remote Play stream, plus its cost and frame rate. The write-up and results are in [`src/content/docs/gaming/Windows VM/display.mdx`](../../../src/content/docs/gaming/Windows%20VM/display.mdx#resolution-and-upscaling).
 
 ## Files
 
@@ -18,7 +18,7 @@ Footage, frames, captures and crops stay out of the repo; they go to `$UPSCALE_D
 
 ## Running it
 
-Needs: `yt-dlp`, `ffmpeg` with `libvmaf` and NVENC, `python-numpy`, `python-pillow`, `python-libvirt`, `tesseract` (for `fps.py`), Spectacle, OBS with the VM-Capture profile ([Recording](../../../docs/Gaming/Windows%20VM/recording.md)) and the VM running with the guest agent. The live scripts take over DP-1 (about 2 minutes per client setting): keep other windows off it.
+Needs: `yt-dlp`, `ffmpeg` with `libvmaf` and NVENC, `python-numpy`, `python-pillow`, `python-libvirt`, `tesseract` (for `fps.py`), Spectacle, OBS with the VM-Capture profile ([Recording](../../../src/content/docs/gaming/Windows%20VM/recording.md)) and the VM running with the guest agent. The live scripts take over DP-1 (about 2 minutes per client setting): keep other windows off it.
 
 1. Footage. The run used sections of [a GTA VI PS5 Pro walkthrough](https://www.youtube.com/watch?v=YDNs_sPEcJc) (format 628, 4K60 VP9) and [Trailer 2](https://www.youtube.com/watch?v=VQRLujxTm3c) (format 625):
 

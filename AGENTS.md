@@ -1,17 +1,17 @@
 # Agent Instructions
 
-MkDocs (Material) source for a public Arch Linux / CachyOS setup guide, plus the scripts and dotfiles it documents. Published at <https://archconfig.tahmidul612.com>.
+Astro Starlight source for a public Arch Linux / CachyOS setup guide, plus the scripts and dotfiles it documents. Published at <https://archconfig.tahmidul612.com> by Cloudflare Pages from `main`.
 
 ## Package Manager
 
-- Use **uv** only: `uv sync`, and `uv add` / `uv remove` so `pyproject.toml` and `uv.lock` stay in sync.
+- Use **npm**: `npm ci`, and `npm install <pkg>@<exact version>` so `package-lock.json` stays in sync.
 
 ## Commands
 
 | Task | Command |
 | --- | --- |
-| Preview with reload | `uv run mkdocs serve` (<http://localhost:8000>) |
-| Check the site | `uv run mkdocs build --strict` (must end with zero warnings) |
+| Preview with reload | `npm run dev` (<http://localhost:4321>) |
+| Check the site | `npm run build` (fails on any broken internal link or anchor) |
 | Shell scripts | `uvx --from shellcheck-py shellcheck path/to/script.sh` |
 | Python scripts | `python -I -m py_compile path/to/script.py` |
 
@@ -19,15 +19,24 @@ MkDocs (Material) source for a public Arch Linux / CachyOS setup guide, plus the
 
 | Need | File |
 | --- | --- |
-| Game streaming: Punktfunk host, low fps, VRAM, pairing a device | `docs/Gaming/punktfunk.md` ("Tune a game to 60 fps"; tools in `tools/punktfunk/`) |
+| Game streaming: Punktfunk host, low fps, VRAM, pairing a device | `src/content/docs/gaming/punktfunk.md` ("Tune a game to 60 fps"; tools in `tools/punktfunk/`) |
 
 ## Docs Conventions
 
-- Navigation follows the `docs/` folder tree; each folder's landing page is `README.md` (the only landing file in that folder).
-- Use admonitions (`!!! note`) for tips and warnings, `=== "Tab"` blocks for host/guest or alternative variants.
-- The macros plugin (`main.py`) renders every page as Jinja: write `{{` and `{%` only inside a `{% raw %}` block.
-- `nl2br` is on: write each paragraph as one line.
-- Link repo files with GitHub blob URLs (`https://github.com/tahmidul612/arch-config/blob/main/...`); style reference: `docs/Utilities/tmux.md`.
+- Pages live in `src/content/docs/<group>/`; each folder's `index.md` is its Overview page (`sidebar: {label: Overview, order: 0}`).
+- Subfolders appear in the sidebar automatically under their folder name (`gaming/Windows VM/`); a new top-level folder needs an entry in `sidebar` in `astro.config.mjs`.
+- Every page starts with frontmatter `title:`; the body has no `# H1`.
+- Asides: `:::note[Title]` ... `:::` (`note`, `tip`, `caution`, `danger`).
+- Tabs need a `.mdx` page importing `Tabs, TabItem` from `@astrojs/starlight/components`; in `.mdx`, escape `{`, `}` and `<` outside code.
+- Keys: `<kbd>Ctrl</kbd>+<kbd>C</kbd>`.
+- Margin note (the reason behind a choice): `:::why[short label]` ... `:::` right after its paragraph; right column on wide screens, inline on phones.
+- A paragraph starting `Check:` renders as a CHECK line; numbered top-level lists render as `01`, `02` steps.
+- Frontmatter: `description:` is the one-liner on the home page index; optional `meta:` is the mono "tested on" line under the title.
+- Theme and motion: tokens in `src/styles/custom.css`, overrides in `src/components/`, GSAP in `src/scripts/motion.ts`, code blocks in `ec.config.mjs`; design context in `PRODUCT.md`.
+- Link other pages by site path with a trailing slash: `/gaming/windows-vm/display/#looking-glass`.
+- Single newlines are line breaks (`remark-breaks`): write each paragraph as one line.
+- `development-tools/fish.mdx` is generated from the fish-config README by `scripts/sync-fish.mjs` on every build: edit it there.
+- Link repo files with GitHub blob URLs (`https://github.com/tahmidul612/arch-config/blob/main/...`); style reference: `src/content/docs/utilities/tmux.md`.
 - Each setup step gives what it does, why, the command, and how to check it.
 
 ## tools/ Convention
