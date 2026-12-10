@@ -3,7 +3,7 @@ title: "macOS Terminal"
 description: "The same kitty, fish and tmux setup on the MacBook"
 ---
 
-My laptop away from home is a MacBook. It runs the same terminal setup as the Linux machines: kitty, fish as the login shell, starship, the fish plugins and tmux, all installed from this repository's `dotfiles/` with the same scripts. This page covers what is different on macOS.
+My laptop away from home is a MacBook (Portkey). It runs the same terminal setup as the Linux machines: kitty, fish as the login shell, starship, the fish plugins and tmux, all installed from this repository's `dotfiles/` with the same scripts. This page covers what is different on macOS.
 
 ## Packages
 
