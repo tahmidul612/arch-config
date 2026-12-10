@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the shared tmux setup (config, cheatsheet, fish SSH/kitty auto-attach) for this user.
-# Canonical copy lives in my private laptop dotfiles repo; this is the shipped copy.
+# Canonical copy lives in shitblade-rice (private dotfiles repo for my old laptop shitblade); this is the shipped copy.
 # Per-machine overrides go in an untracked ~/.config/tmux/local.conf.
 #   ./dotfiles/install-tmux.sh            install (backs up anything it replaces)
 #   ./dotfiles/install-tmux.sh --dry-run  show what would change

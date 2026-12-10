@@ -5,7 +5,7 @@ description: "Terminal sessions that survive a closed window or a dropped SSH li
 
 [tmux](https://github.com/tmux/tmux) is a terminal multiplexer. It splits one terminal into windows and panes, and keeps sessions running after you close the terminal or lose an SSH connection. It replaced byobu here: byobu is a wrapper around tmux, and plain tmux with one config does the same job with fewer layers.
 
-The same config runs on my laptop and my home server. It keeps tmux's **default bindings** (prefix <kbd>Ctrl</kbd>+<kbd>B</kbd>), so any tmux tutorial applies as-is, and adds:
+The same config runs on my laptop (Portkey) and my home desktop (Ollivanders), which I SSH into from the laptop. It keeps tmux's **default bindings** (prefix <kbd>Ctrl</kbd>+<kbd>B</kbd>), so any tmux tutorial applies as-is, and adds:
 
 - a searchable cheatsheet on <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>?</kbd>
 - comfortable nesting over SSH (<kbd>F12</kbd>), auto-attach on SSH login, and a different accent colour per machine
