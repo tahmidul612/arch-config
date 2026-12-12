@@ -229,7 +229,7 @@ DOCKER_MODE=2
 # SERVICES="syncthing kopia nextcloud $(docker container ls -q --filter name=immich*)"
 
 DOCKER_LOCAL=1
-SERVICES="$(docker container ls -q --filter name=immich*) $(docker container ls -q --filter name=qbittorrent*) $(docker container ls -q --filter name=paperless*)"
+SERVICES="$(docker container ls -q --filter name=immich*) $(docker container ls -q --filter name=qbittorrent*) $(docker container ls -q --filter name=^audiobookshelf$) $(docker container ls -q --filter name=^db$) $(docker container ls -q --filter name=^broker$) $(docker container ls -q --filter name=^webserver$)"
 
 # Manage Docker containers running on a remote machine. To use this feature,
 # you must setup passwordless ssh access between snapRAID host and Docker host.

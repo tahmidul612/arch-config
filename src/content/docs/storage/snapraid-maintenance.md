@@ -60,15 +60,18 @@ To sync past the thresholds by hand, the [`force-sync.sh`](https://github.com/ta
 
 ### Containers it stops
 
+Everything that writes to the pool stops for the run (`docker stop`, then `docker start` in the same order at the end):
+
 ```bash
-SERVICES="$(docker container ls -q --filter name=immich*) $(docker container ls -q --filter name=qbittorrent*) $(docker container ls -q --filter name=paperless*)"
+SERVICES="$(docker container ls -q --filter name=immich*) $(docker container ls -q --filter name=qbittorrent*) $(docker container ls -q --filter name=^audiobookshelf$) $(docker container ls -q --filter name=^db$) $(docker container ls -q --filter name=^broker$) $(docker container ls -q --filter name=^webserver$)"
 ```
 
-:::caution[Two gaps in that list]
-- `paperless*` matches nothing: the Paperless container is named `webserver` (Compose project `paperlessngx`). Filter on the project instead: `--filter label=com.docker.compose.project=paperlessngx`.
-- `audiobookshelf` writes cover art and `metadata.json` into `/data/Media/Audiobooks` and isn't stopped. That is the likely cause of the July 2026 failure below. Add `$(docker container ls -q --filter name=audiobookshelf)`.
+- **Immich** (all four containers) and **qBittorrent** by name.
+- **Audiobookshelf** writes cover art and `metadata.json` into `/data/Media/Audiobooks`. It was missing until December 2026 and is the likely cause of the [July 2026 failure](#a-sync-that-didnt-finish).
+- **Paperless** is `db`, `broker` and `webserver` (its Compose project, `paperlessngx`, also holds containers that don't touch the pool). The old `paperless*` filter matched none of them. Database and broker come first so they are up before the web server starts.
 
-Check any filter with `docker container ls --filter <filter> --format '{{.Names}}'`.
+:::caution[Anchor short names]
+`--filter name=` matches part of a name: on this machine `name=db` also catches `mongodb_server`, `qdrantdb_server` and others. Use `^db$` for an exact match, and check a filter with `docker container ls --filter <filter> --format '{{.Names}}'`.
 :::
 
 ## Disk health
