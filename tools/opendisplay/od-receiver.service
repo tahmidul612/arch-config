@@ -2,6 +2,8 @@
 # wrapper) in the graphical session. Replaces the upstream package's unit, so the package isn't needed.
 #   systemctl --user enable --now od-receiver
 # --windowed: a normal window (kwin-rule.sh sizes it 1:1).
+# --no-pointer-input (fork patch): keep the desktop's cursor visible over the picture and send no clicks; Deskflow
+#   drives the Mac, and Mirror mode ignores the receiver's input anyway.
 # --decoder nvh264dec: unpinned, the receiver drops a decoder that shows nothing after 15 frames, and NVDEC's
 #   CUDA start-up on the first frame sometimes takes that long (it then fell back to software decoding).
 # --mdns-interface / --mdns-host (fork patch): advertise on the LAN interface only, under a host name
@@ -12,7 +14,7 @@ PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
-ExecStart=%h/.local/bin/od-receiver --windowed --decoder nvh264dec --mdns-interface eth0 --mdns-host %H-opendisplay
+ExecStart=%h/.local/bin/od-receiver --windowed --no-pointer-input --decoder nvh264dec --mdns-interface eth0 --mdns-host %H-opendisplay
 Restart=on-failure
 RestartSec=2
 

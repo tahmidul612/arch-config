@@ -51,7 +51,7 @@ solaar config "MX Keys" fn-swap true
 | `divert-keys` | all Regular | No key is handed to Solaar's rules. |
 
 :::why[fn-swap must stay true]
-The F5 key sends the keyboard's *Show Desktop* control, which reaches Linux as <kbd>Meta</kbd>+<kbd>D</kbd>. That is the Deskflow key that switches the mouse and keyboard to the Mac. With `fn-swap` false it sends plain F5 instead.
+The F-row keys send their printed controls: F5 is *Show Desktop*, which reaches Linux as <kbd>Meta</kbd>+<kbd>D</kbd> (Plasma's Peek at Desktop). With `fn-swap` false they send plain F1–F12 instead.
 :::
 
 The saved `fn-swap` was `false` while the keyboard itself was on `true` (2026-12-12). Nothing applied it because Solaar wasn't running, but any start of Solaar would have flipped the F-row. It is now `true` in both places.

@@ -39,7 +39,7 @@ sed "s/<HOST>/$(hostname)/g; s/<MAC>/$mac/g; s#<USER>#$USER#g" tools/deskflow/De
 for m in hdmi lg; do sed "s/<HOST>/$(hostname)/g; s/<MAC>/$mac/g" tools/deskflow/layout-$m.conf > ~/.config/Deskflow/layouts/$m.conf; done
 ```
 
-Deskflow 1.27 needs every computer declared as `[computer_<name>] name=<name>` in `Deskflow.conf`. A `section: screens` in the server config is ignored, and the links then fail with "unknown computer name". The layout files only hold the links and the switch key: in hdmi mode the VM is off the **left** edge of DP-2 and the Mac off its right edge; in lg mode only the Mac is linked. `vm-display` copies the layout for the current mode to `~/.config/Deskflow/deskflow-server.conf`, the file `Deskflow.conf` points at.
+Deskflow 1.27 needs every computer declared as `[computer_<name>] name=<name>` in `Deskflow.conf`. A `section: screens` in the server config is ignored, and the links then fail with "unknown computer name". The layout files only hold the links: in hdmi mode the VM is off the **left** edge of DP-2 and the Mac off its right edge; in lg mode only the Mac is linked. `vm-display` copies the layout for the current mode to `~/.config/Deskflow/deskflow-server.conf`, the file `Deskflow.conf` points at.
 
 </TabItem>
 <TabItem label="Firewall">
@@ -66,7 +66,7 @@ The same pattern is used for [Mosh](/utilities/mosh/).
 
 ### Start and stop
 
-The host server runs in both display modes, for the Mac; only its layout follows the mode. `vm-display hdmi` declares the VM (`[computer_win11]` in `Deskflow.conf`) and copies `layouts/hdmi.conf`, `vm-display lg` removes the VM and copies `layouts/lg.conf`, and a running server is restarted when either changes (about 2 s without input on the Mac). In lg mode the guest's Deskflow service still connects, and the server turns it away as an unknown computer, so the switch key never lands in the VM while Looking Glass has its input. `vm-display deskflow on|off|sync` does it by hand. It starts Deskflow through its desktop entry, because a bare `deskflow` command is refused by the desktop portal ("An app id is required").
+The host server runs in both display modes, for the Mac; only its layout follows the mode. `vm-display hdmi` declares the VM (`[computer_win11]` in `Deskflow.conf`) and copies `layouts/hdmi.conf`, `vm-display lg` removes the VM and copies `layouts/lg.conf`, and a running server is restarted when either changes (about 2 s without input on the Mac). In lg mode the guest's Deskflow service still connects, and the server turns it away as an unknown computer, so the pointer never lands in the VM through Deskflow while Looking Glass has its input. `vm-display deskflow on|off|sync` does it by hand. It starts Deskflow through its desktop entry, because a bare `deskflow` command is refused by the desktop portal ("An app id is required").
 
 At login, [`vm-display-deskflow.desktop`](https://github.com/tahmidul612/arch-config/blob/main/tools/win11-vm/looking-glass/vm-display-deskflow.desktop) runs `vm-display deskflow sync` after 8 s:
 
