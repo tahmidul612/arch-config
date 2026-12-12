@@ -1,0 +1,16 @@
+# /etc/fstab lines for the SnapRAID array and its mergerfs pool.
+# Find each disk's UUID with: lsblk -o NAME,SIZE,SERIAL,UUID
+# nofail: a missing disk doesn't stop the boot; the pool comes up without it.
+
+# data disks (SnapRAID d1-d4) and the parity disk
+UUID=<DISK1_UUID>   /mnt/disk1   xfs   nofail   0 1
+UUID=<DISK2_UUID>   /mnt/disk2   xfs   nofail   0 1
+UUID=<DISK3_UUID>   /mnt/disk3   xfs   nofail   0 1
+UUID=<DISK4_UUID>   /mnt/disk4   xfs   nofail   0 1
+UUID=<PARITY_UUID>  /mnt/snap1   xfs   nofail   0 1
+
+# the pool: every /mnt/disk* branch merged at /data (the parity disk is not a branch)
+/mnt/disk*   /data   mergerfs   nonempty,category.create=mfs,func.getattr=newest,cache.files=auto-full,moveonenospc=true,dropcacheonclose=true,minfreespace=200G,fsname=mergerfs   0 0
+
+# optional: expose one pool folder elsewhere, mounted only after /data is up
+# /data/<FOLDER>   /srv/<TARGET>   none   bind,defaults,x-systemd.requires=/data   0 0

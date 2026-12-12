@@ -7,7 +7,7 @@ const docs = (await getCollection('docs')).filter((e) => e.id !== '' && e.id !==
 const label = (e: (typeof docs)[number]) =>
 	e.data.sidebar?.label && e.data.sidebar.label !== 'Overview' ? e.data.sidebar.label : e.data.title;
 
-const GROUPS = ['gaming', 'utilities', 'development-tools', 'cachyos'];
+const GROUPS = ['gaming', 'storage', 'utilities', 'development-tools', 'cachyos'];
 const folders = GROUPS.map((group) => {
 	const children = docs.filter((e) => e.id.split('/').length === 2 && e.id.startsWith(`${group}/`));
 	const items = (children.length ? children : docs.filter((e) => e.id === group))
@@ -28,6 +28,7 @@ const spec = [
 	['desktop', 'KDE Plasma 6.8, Wayland'],
 	['cpu', 'Intel i7-12700K'],
 	['gpu', 'NVIDIA RTX 3080 10 GB'],
+	['storage', '4 + 1 parity HDD, mergerfs, SnapRAID'],
 	['shell', 'fish in kitty, tmux'],
 	['guide', `${docs.length} pages${since ? `, since ${since}` : ''}`],
 ];

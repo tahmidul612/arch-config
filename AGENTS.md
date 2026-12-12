@@ -20,11 +20,12 @@ Astro Starlight source for a public Arch Linux / CachyOS setup guide, plus the s
 | Need | File |
 | --- | --- |
 | Game streaming: Punktfunk host, low fps, VRAM, pairing a device | `src/content/docs/gaming/punktfunk.md` ("Tune a game to 60 fps"; tools in `tools/punktfunk/`) |
+| SnapRAID: sync stopped ("NOT fully synced"), disk SMART checks, the n8n report email | `src/content/docs/storage/snapraid-maintenance.md` ("A sync that didn't finish"), `storage/n8n-report.md`; tools in `tools/snapraid/` |
 
 ## Docs Conventions
 
 - Pages live in `src/content/docs/<group>/`; each folder's `index.md` is its Overview page (`sidebar: {label: Overview, order: 0}`).
-- Subfolders appear in the sidebar automatically under their folder name (`gaming/Windows VM/`); a new top-level folder needs an entry in `sidebar` in `astro.config.mjs`.
+- Subfolders appear in the sidebar automatically under their folder name (`gaming/Windows VM/`); a new top-level folder needs an entry in `sidebar` in `astro.config.mjs` and in `GROUPS` in `src/components/Home.astro`.
 - Every page starts with frontmatter `title:`; the body has no `# H1`.
 - Asides: `:::note[Title]` ... `:::` (`note`, `tip`, `caution`, `danger`).
 - Tabs need a `.mdx` page importing `Tabs, TabItem` from `@astrojs/starlight/components`; in `.mdx`, escape `{`, `}` and `<` outside code.

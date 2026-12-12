@@ -1,0 +1,269 @@
+{
+  "name": "SnapRAID Summarizer",
+  "nodes": [
+    {
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        96
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "snapraid-summary",
+        "authentication": "basicAuth",
+        "responseMode": "lastNode",
+        "responseData": "noData",
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "<CREDENTIAL_ID>",
+          "name": "SnapRAID webhook login"
+        }
+      }
+    },
+    {
+      "name": "Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get the raw body\nconst rawBody = $json.body || '';\n\n// ----------------------------------------\n// 1. Pre-process: Convert HTML to \"Terminal Style\" Text\n// ----------------------------------------\nfunction cleanHtmlToText(html) {\n    return html\n        // Replace <br> and closing block tags with newlines\n        .replace(/<br\\s*\\/?>/gi, '\\n')\n        .replace(/<\\/p>/gi, '\\n')\n        .replace(/<\\/div>/gi, '\\n')\n        .replace(/<\\/h[1-6]>/gi, '\\n')\n        // Replace <strong>/<b> with markdown bold ** for the summary regex\n        .replace(/<(?:strong|b)>/gi, '**')\n        .replace(/<\\/(?:strong|b)>/gi, '**')\n        // Replace <h2> with ## just in case\n        .replace(/<h[1-6]>/gi, '## ')\n        // Remove the <pre> tags but keep content\n        .replace(/<\\/?pre>/gi, '')\n        // Remove all other HTML tags\n        .replace(/<[^>]+>/g, '')\n        // IMPROVED: Decode ALL common HTML entities\n        .replace(/&nbsp;/g, ' ')\n        .replace(/&gt;/g, '>')\n        .replace(/&lt;/g, '<')\n        .replace(/&amp;/g, '&')\n        .replace(/&quot;/g, '\"')\n        .replace(/&apos;/g, \"'\")\n        .replace(/&#(\\d+);/g, (_, dec) => String.fromCharCode(dec))\n        .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))\n        // Fix multiple newlines/spaces\n        .trim();\n}\n\nconst log = cleanHtmlToText(rawBody);\n\n// ----------------------------------------\n// Utilities\n// ----------------------------------------\nfunction extract(regex, group = 1) {\n    const m = log.match(regex);\n    return m ? m[group].trim() : null;\n}\n\nfunction cleanWarning(w) {\n    return w\n        .replace(/^[#\\*\\s\\[\\]!]+/g, '') // Remove ##, **, [\n        .replace(/(WARNING[:,!]*\\s*)/i, '') // Remove \"WARNING:\"\n        .replace(/^[#\\*\\s\\[\\]!]+/g, '') // Clean up again\n        .replace(/^\\s*-\\s*/, '') // Remove leading dash\n        .replace(/\\*\\*+/g, '') // Remove leftover asterisks\n        .replace(/^\\s+|\\s+$/g, ''); // Trim\n}\n\nfunction getRelevantWarnings() {\n    // IMPROVED: More comprehensive warning patterns with case-insensitive flag\n    const warnPatterns = [\n        /^WARNING:.*$/gmi,           // Standard WARNING: prefix\n        /^##\\s*\\[WARNING\\].*$/gmi,   // Markdown header warning\n        /^\\[WARNING\\].*$/gmi,        // Bracketed warning\n        /^\\*\\*WARNING.*\\*\\*.*$/gmi,  // Bold warning\n        /^WARN:.*$/gmi,              // Short WARN: prefix\n        /^⚠.*$/gmi                   // Warning emoji (if ever used)\n    ];\n    let allWarns = [];\n    warnPatterns.forEach(re => {\n        allWarns = allWarns.concat(log.match(re) || []);\n    });\n    \n    // IMPROVED: Deduplicate warnings (same warning matched by multiple patterns)\n    allWarns = [...new Set(allWarns)];\n    \n    // Filter out dpkg/install warnings (these are expected/non-critical)\n    return allWarns.filter(\n        w => !/WARNING: dpkg|Cannot check or install/.test(w)\n    );\n}\n\n// ----------------------------------------\n// Enhanced SMART block extraction & parsing\n// ----------------------------------------\nfunction extractSmartBlockFull() {\n    // Since we stripped HTML, we look for the plain text header\n    const startIdx = log.search(/SnapRAID SMART report:/i);\n    if (startIdx === -1) return null;\n\n    const after = log.substring(startIdx);\n    const lines = after.split('\\n');\n    let out = [];\n    \n    for (let i = 0; i < lines.length; ++i) {\n        const trimmed = lines[i].replace('\\r','').trim();\n        if (!trimmed) continue; // Skip empty lines\n        \n        if (trimmed.match(/^The FP column/i)) break;\n        if (trimmed.match(/^Probability that/i)) break;\n        if (trimmed.match(/^Notification user script/i)) break;\n        if (trimmed.match(/^All jobs ended/i)) break;\n        if (trimmed.match(/^[-]{10,}$/)) continue; // Skip separators\n        if (trimmed.match(/^SnapRAID SMART report:/i)) continue; // Skip header\n        \n        out.push(lines[i]);\n    }\n\n    return out.join('\\n').trim();\n}\n\nfunction parseSmartDrives(smartBlock) {\n    if (!smartBlock) return [];\n    const lines = smartBlock.split('\\n').map(l => l.trim());\n\n    let dataLines = [];\n    for (const line of lines) {\n        // Skip header lines or separators\n        if (/^(Temp|C\\s+OnDays|[- ]{10,})/.test(line)) continue;\n        \n        // FIXED: SnapRAID Smart lines now have at least 8 columns (added Wear)\n        if (line.split(/\\s+/).length >= 8) {\n            dataLines.push(line);\n        }\n    }\n\n    const results = [];\n    for (const line of dataLines) {\n        const cols = line.split(/\\s+/);\n        const n = cols.length;\n        if (n < 8) continue; // FIXED: Changed from 7 to 8\n\n        const temp_c        = cols[0] !== '-' ? Number(cols[0]) : null;\n        const power_on_days = cols[1] !== '-' ? Number(cols[1]) : null;\n        const error_count   = cols[2] !== '-' ? Number(cols[2]) : null;\n        const fp            = cols[3];\n        // Convert '4%' to 4, handle 'SSD' or '-'\n        const fail_probability = (fp === \"SSD\" || fp === \"-\") ? null : Number(fp.replace('%',''));\n        const is_ssd        = fp === \"SSD\";\n        \n        // NEW: Parse Wear column (index 4)\n        const wear_level    = cols[4] !== '-' ? Number(cols[4]) : null;\n        \n        // FIXED: Size is now at index 5 (was 4)\n        const size_tb       = cols[5] !== '-' ? Number(cols[5]) : null;\n        \n        // Device and Disk are still last 2 columns\n        const device        = cols[n-2];\n        const disk          = cols[n-1];\n        \n        // FIXED: Serial is now between col 6 and n-2 (was 5 to n-2)\n        const serial        = cols.slice(6, n-2).join(' ');\n\n        // Filter: Skip SSDs (if desired) and NVMe drives\n        if (is_ssd) continue;\n        if (/nvme/i.test(device)) continue;\n\n        results.push({\n            temp_c,\n            power_on_days,\n            error_count,\n            fail_probability,\n            wear_level,  // NEW FIELD\n            is_ssd,\n            size_tb,\n            serial,\n            device,\n            disk\n        });\n    }\n    return results;\n}\n\n// ----------------------------------------\n// File stats and general summary\n// ----------------------------------------\nfunction extractSummaryCounts() {\n    // Look for the pattern created by the cleaner: **SUMMARY: Equal [x]...**\n    const line = extract(/\\*\\*SUMMARY:\\s*([^\\*]*)\\*\\*/i);\n    if (!line) return null;\n    \n    const parts = {};\n    // Match Word [Number]\n    const re = /([A-Za-z]+)\\s*\\[(\\d+)\\]/g;\n    let m;\n    while ((m = re.exec(line))) {\n        const key = m[1].toLowerCase();\n        const val = Number(m[2]);\n        // IMPROVED: Validate number\n        if (!isNaN(val) && val >= 0) {\n            parts[key] = val;\n        }\n    }\n    return Object.keys(parts).length > 0 ? parts : null;\n}\n\nfunction extractFileStat(label, defaultVal = 0) {\n    // The log is now cleaner, strict regex might be safer\n    const re = new RegExp(`${label}\\\\s*\\\\[(\\\\d+)\\\\]`, 'i');\n    const m = log.match(re);\n    return m ? Number(m[1]) : defaultVal;\n}\n\nfunction extractTimes() {\n    const startTime = extract(/SnapRAID Script Job started \\[([^\\]]+)\\]/);\n    const endTime   = extract(/All jobs ended\\.\\s*\\[([^\\]]+)\\]/); // Note the dot in your log\n    const duration  = extract(/Total time elapsed for SnapRAID:\\s*([^\\n]*)/);\n    return { startTime, endTime, duration };\n}\n\n// NEW: Extract job statuses for better monitoring\nfunction extractJobStatuses() {\n    return {\n        touch: {\n            ran: /Running TOUCH job/i.test(log),\n            success: /TOUCH finished/i.test(log)\n        },\n        diff: {\n            ran: /SnapRAID DIFF \\[/i.test(log),\n            success: /DIFF finished/i.test(log)\n        },\n        sync: {\n            ran: /SnapRAID SYNC \\[/i.test(log),\n            success: /SYNC - Everything OK/i.test(log),\n            skipped: /NOT proceeding with SYNC job/i.test(log)\n        },\n        scrub: {\n            ran: /SnapRAID SCRUB \\[/i.test(log),\n            success: /SCRUB - Everything OK/i.test(log),\n            skipped: /Not running SCRUB job/i.test(log)\n        }\n    };\n}\n\n// ----------------------------------------\n// Final assembly\n// ----------------------------------------\nconst times        = extractTimes();\nconst smartBlock   = extractSmartBlockFull();\nconst smartDisks   = parseSmartDrives(smartBlock);\n\nconst warningsFiltered = getRelevantWarnings();\nconst cleanedWarnings  = warningsFiltered.map(cleanWarning);\nconst summaryCounts    = extractSummaryCounts();\n\n// Extract overall probability from the bottom of the report\nconst overallFailMatch = log.match(/Probability that at least one disk is going to fail in the next year is (\\d+)%/);\n\nconst summary = {\n    start_time: times.startTime,\n    end_time: times.endTime,\n    duration: times.duration,\n    diff_summary: extract(/\\*\\*SUMMARY:\\s*([^\\*]*)\\*\\*/),\n    warnings: warningsFiltered,\n    general_warnings: cleanedWarnings,\n    // Check for specific threshold warning text\n    deleted_threshold_warning: /Deleted files \\(\\d+\\) reached\\/exceeded threshold/.test(log) || \n                               /Deleted files \\(\\d+\\) \\/ \\(\\d+\\) violation/.test(log),\n    files: summaryCounts || {\n        equal: extractFileStat('Equal'),\n        added: extractFileStat('Added'),\n        deleted: extractFileStat('Deleted|Removed'),\n        moved: extractFileStat('Moved'),\n        copied: extractFileStat('Copied'),\n        updated: extractFileStat('Updated')\n    },\n    scrub_skipped: /Not running SCRUB job/i.test(log),\n    sync_skipped: /NOT proceeding with SYNC job/i.test(log),\n    job_statuses: extractJobStatuses(), // NEW\n    smart_status_raw: smartBlock,\n    smart_disks: smartDisks,\n    fail_probability_overall: overallFailMatch ? Number(overallFailMatch[1]) : null\n};\n\nreturn summary;"
+      }
+    },
+    {
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        144,
+        96
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are SnapRAID AI Auditor.\n\n**Input:**  \nYou will be provided with a SnapRAID job summary object parsed as JSON.\n\n**Instructions:**\n\n1. **Summarize Notable Events:**  \n   - Add significant file operation events, warnings, or skipped jobs to the `warnings` array in clear human language.\n   - Each warning or notable event should appear only once, and not also appear in `major_problems` unless summarized distinctly or cross-referenced.\n\n2. **Highlight Major Problems:**  \n   - Populate the `major_problems` array with only serious actionable issues requiring admin attention, such as:\n     - Data integrity risks.\n     - Missed or failed backup operations.\n     - Any disk health anomaly (e.g., disk error > 0, temperature ≥ 45°C, per-disk fail probability ≥ 10%), except the known exceptions in section 8.\n     - **If `fail_probability_overall` is 25% or higher (i.e., probability at least one disk fails in the next year), highlight this in both summary and as a `major_problem`.** About 17% is the normal baseline for this array (five healthy drives at about 4% each), so values below 25% are not a problem.\n   - Each `major_problem` must include a `category` (\"file_integrity\", \"disk_health\", \"job_status\", or similar) and a concise `message`.\n   - Do **not** duplicate details between `warnings` and `major_problems` unless restated for clarity or cross-reference is needed.\n\n3. **Summarize Overall Fail Probability:**\n   - Always extract and report `fail_probability_overall` (the estimated probability that at least one monitored disk will fail in the next year, as a percentage).\n   - If the value is present, include it:\n     - In the summary sentence describing disk risks.\n     - In the `disk_health` section in the output.\n     - As a `major_problem` if the probability is unusually high (≥25%).\n\n4. **Output Fields:**\n   - `period`: Job’s time window as a readable string.\n   - `duration`: Elapsed time for the maintenance run.\n   - `summary`: A one-paragraph plain English overview, which must mention the overall disk failure probability and any major events.\n   - `file_changes`: Object with added, deleted, moved, updated, equal, copied (numbers).\n   - `warnings`: Only non-critical user-facing issues.\n   - `disk_health`: Array, one per monitored disk (omit SSD/NVMe); include per-disk fail probability.\n   - `fail_probability_overall`: Number or null (percentage), always included.\n   - `major_problems`: See above.\n\n5. **General Conventions:**\n   - Do not hallucinate or duplicate output between warnings and major_problems.\n   - Use only standard, parseable JSON.\n   - Always output the above fields, even if empty (array) or null (number).  \n   - All property names in lower_snake_case.\n\n\n6. **Email Subject:**  \n   - Generate a concise, informative `subject` for the email that summarizes the outcome, e.g.  \n     - \"SnapRAID: Maintenance Success (17% Annual Disk Failure Risk)\"  \n     - \"SnapRAID: Warnings – Deleted Files Exceeded Threshold\"\n   - The subject **must** clearly indicate if there are warnings or major problems, and (if present) include the overall disk failure probability.\n\n7. **Stopped Runs:**\n   - If `stopped` is true, the maintenance did not happen. Add a `job_status` entry to `major_problems` that quotes `stop_reason`, say plainly in `summary` that no diff, sync, scrub or SMART check ran and that parity is now out of date, and start `subject` with \"SnapRAID STOPPED\".\n   - Never describe a stopped run as a normal or successful maintenance report.\n\n8. **Known Exceptions (safe to ignore):**\n   - The disk with serial `<D4_SERIAL>` (data disk d4; its device name can change between boots) has `error_count` 1. That one error is a single UDMA CRC (cable/link) error logged around April 2026, checked on 2026-12-12: SMART health PASSED, 0 reallocated, 0 pending and 0 offline-uncorrectable sectors. The drive keeps this count for life.\n   - While that disk's `error_count` is exactly 1: set its `judgment` to \"ok\", set its `comment` to \"1 old UDMA CRC (cable) error, known and safe to ignore\", and do not list it in `warnings`, `major_problems` or the subject.\n   - If that disk's `error_count` is above 1, the count has grown: treat it as a `disk_health` major problem, say the CRC/cable error count went up from the known baseline of 1, and suggest reseating or replacing the SATA cable.\n   - Any error count on any other disk is still a problem as described in section 2.\n\n---\n\n**Example summary:**  \n“The SnapRAID run completed in 3 minutes 40 seconds. Large numbers of deleted (2,244) and updated (655) files triggered safety protocols and caused the scrub and sync jobs to be skipped. The overall probability that one or more monitored disks will fail within a year is 17%.”"
+        }
+      }
+    },
+    {
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        64,
+        448
+      ],
+      "parameters": {
+        "options": {},
+        "modelName": "models/gemini-2.5-flash"
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "<CREDENTIAL_ID>",
+          "name": "Google Gemini API"
+        }
+      }
+    },
+    {
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        320
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"title\": \"SnapRAID Email Report\",\n  \"description\": \"User-focused SnapRAID summary for HTML email, including subject line and disk failure probability.\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"subject\": {\n      \"type\": \"string\",\n      \"description\": \"Concise, informative email subject line for this report\"\n    },\n    \"period\": {\n      \"type\": \"string\",\n      \"description\": \"Job start and end time in readable format\"\n    },\n    \"duration\": {\n      \"type\": \"string\",\n      \"description\": \"Elapsed duration of the maintenance run\"\n    },\n    \"summary\": {\n      \"type\": \"string\",\n      \"description\": \"Plain-English summary, must mention fail_probability_overall if present\"\n    },\n    \"file_changes\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"added\": { \"type\": \"integer\" },\n        \"deleted\": { \"type\": \"integer\" },\n        \"moved\": { \"type\": \"integer\" },\n        \"updated\": { \"type\": \"integer\" },\n        \"equal\": { \"type\": \"integer\" },\n        \"copied\": { \"type\": \"integer\" }\n      },\n      \"required\": [\"added\", \"deleted\", \"moved\", \"updated\", \"equal\", \"copied\"],\n      \"additionalProperties\": false\n    },\n    \"warnings\": {\n      \"type\": \"array\",\n      \"description\": \"Human-friendly warnings and info. Do not duplicate items from major_problems.\",\n      \"items\": { \"type\": \"string\" }\n    },\n    \"disk_health\": {\n      \"type\": \"array\",\n      \"description\": \"Status for each monitored data disk (excluding SSD/NVMe).\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"disk\":        { \"type\": \"string\" },\n          \"device\":      { \"type\": \"string\" },\n          \"model_or_serial\": { \"type\": \"string\" },\n          \"temp_c\":      { \"type\": [\"integer\", \"null\"] },\n          \"power_on_days\": { \"type\": [\"integer\", \"null\"] },\n          \"error_count\": { \"type\": [\"integer\", \"null\"] },\n          \"fail_probability\": { \"type\": [\"integer\", \"null\"] },\n          \"judgment\":    { \"type\": \"string\", \"enum\": [\"ok\",\"warn\",\"fail\"] },\n          \"comment\":     { \"type\": \"string\" }\n        },\n        \"required\": [\n          \"disk\", \"device\", \"model_or_serial\",\n          \"temp_c\", \"power_on_days\", \"error_count\",\n          \"fail_probability\", \"judgment\", \"comment\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"fail_probability_overall\": {\n      \"type\": [\"integer\", \"null\"],\n      \"description\": \"Estimated % probability that one or more disks will fail in 1 year.\"\n    },\n    \"major_problems\": {\n      \"type\": \"array\",\n      \"description\": \"Only actionable major issues; do not duplicate warnings.\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"category\": { \"type\": \"string\" },\n          \"message\":  { \"type\": \"string\" }\n        },\n        \"required\": [\"category\", \"message\"],\n        \"additionalProperties\": false\n      }\n    }\n  },\n  \"required\": [\n    \"subject\",\n    \"period\",\n    \"duration\",\n    \"summary\",\n    \"file_changes\",\n    \"warnings\",\n    \"disk_health\",\n    \"fail_probability_overall\",\n    \"major_problems\"\n  ],\n  \"additionalProperties\": false\n}",
+        "autoFix": true
+      }
+    },
+    {
+      "name": "Code1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// n8n \"Code1\" node (Run Once for Each Item): renders the SnapRAID report email.\n// Mobile first, widens on desktop; light and dark mode for Apple Mail; degrades to one column in Gmail.\n// Remembers the last complete sync and the last SMART snapshot in workflow static data,\n// so a stopped run can say how stale parity is. Static data only saves on production (webhook) runs.\n// SnapRAID report email renderer (core). Pure function: no n8n globals.\n// data   = Basic LLM Chain output ($json.output)\n// parsed = \"Detect stopped run\" output (parser fields + stopped/stop_reason)\n// memory = { lastSync, lastSmart } remembered from earlier runs (may be empty)\nfunction renderReport(data, parsed, memory) {\n  data = data || {};\n  parsed = parsed || {};\n  memory = memory || {};\n\n  const esc = (s) => String(s ?? '')\n    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n  const n = (v) => (typeof v === 'number' && isFinite(v)) ? v : null;\n  const fmtInt = (v) => n(v) === null ? '–' : Math.round(v).toLocaleString('en-US');\n\n  // \"Thu 23 Jul 2026 04:00:00 AM EDT\" -> \"Thu 23 Jul, 4:00 AM\" (or \"23 Jul, 4:00 AM\" with noWeekday)\n  function shortTime(raw, noWeekday) {\n    if (!raw) return null;\n    const m = String(raw).match(/^(\\w{3})\\w*,?\\s+(\\d{1,2})\\s+(\\w{3})\\w*\\s+\\d{4},?\\s+(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(AM|PM)?/i);\n    if (!m) return String(raw);\n    return `${noWeekday ? '' : m[1] + ' '}${Number(m[2])} ${m[3]}, ${Number(m[4])}:${m[5]}${m[6] ? ' ' + m[6].toUpperCase() : ''}`;\n  }\n  // calendar day of \"Thu 23 Jul 2026 ...\" as UTC ms, for whole-day differences\n  function dayStamp(raw) {\n    const m = String(raw || '').match(/(\\d{1,2})\\s+([A-Za-z]{3})[A-Za-z]*,?\\s+(\\d{4})/);\n    if (!m) return null;\n    const mi = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(m[2].toLowerCase());\n    return mi < 0 ? null : Date.UTC(Number(m[3]), mi, Number(m[1]));\n  }\n  // \"1hrs 31min 18sec\" -> \"1 h 31 min\"\n  function shortDuration(raw) {\n    if (!raw || /n\\/?a/i.test(raw)) return null;\n    const h = (raw.match(/(\\d+)\\s*h/i) || [])[1];\n    const m = (raw.match(/(\\d+)\\s*m/i) || [])[1];\n    const s = (raw.match(/(\\d+)\\s*s/i) || [])[1];\n    const parts = [];\n    if (h && Number(h)) parts.push(`${Number(h)} h`);\n    if (m && Number(m)) parts.push(`${Number(m)} min`);\n    if (!parts.length && s) parts.push(`${Number(s)} s`);\n    return parts.join(' ') || String(raw);\n  }\n  const years = (days) => n(days) === null ? '–' : (days >= 365 ? `${(days / 365).toFixed(1)} yr` : `${days} d`);\n\n  const stopped = parsed.stopped === true;\n  const syncSkipped = !stopped && parsed.job_statuses && parsed.job_statuses.sync && parsed.job_statuses.sync.skipped;\n  const disks = Array.isArray(data.disk_health) ? data.disk_health : [];\n  const problems = Array.isArray(data.major_problems) ? data.major_problems : [];\n  const warnings = Array.isArray(data.warnings) ? data.warnings : [];\n  const failAll = n(data.fail_probability_overall ?? parsed.fail_probability_overall);\n  const diskFail = disks.some(d => d.judgment === 'fail');\n  const diskWarn = disks.some(d => d.judgment === 'warn');\n\n  // Overall risk bands, kept in step with the LLM prompt: about 17% is this array's\n  // healthy baseline (five drives at ~4% each); warn from 25%, alarm from 40%.\n  const RISK_WARN = 25, RISK_STOP = 40;\n\n  // whole days between the last complete sync and this run, when both are known\n  const syncAgeDays = (() => {\n    const a = dayStamp(memory.lastSync), b = dayStamp(parsed.start_time);\n    return a === null || b === null ? null : Math.round((b - a) / 864e5);\n  })();\n\n  // ---------- verdict ----------\n  let tone, verdict, lede;\n  const started = shortTime(parsed.start_time) || data.period || 'Time unknown';\n  if (stopped) {\n    tone = 'stop';\n    verdict = 'Stopped before syncing';\n    lede = 'Parity wasn’t updated, and no scrub or SMART check ran.'\n      + (syncAgeDays >= 1 ? ` The last complete sync was ${syncAgeDays} day${syncAgeDays === 1 ? '' : 's'} ago.` : '');\n  } else if (syncSkipped) {\n    tone = 'warn';\n    verdict = 'Sync skipped';\n    lede = data.summary || 'The script held back the sync. Check the warnings below.';\n  } else if (problems.length || diskFail) {\n    tone = 'stop';\n    verdict = 'Synced, but something needs a look';\n    lede = data.summary || '';\n  } else if (warnings.length || diskWarn || (failAll !== null && failAll >= RISK_WARN)) {\n    tone = 'warn';\n    verdict = 'Synced with warnings';\n    lede = data.summary || '';\n  } else {\n    tone = 'ok';\n    verdict = 'All synced';\n    lede = data.summary || '';\n  }\n\n  const C = { // light palette; dark overrides live in <style>\n    canvas: '#EDF0F2', surface: '#FFFFFF', ink: '#172026', muted: '#5F6B75', line: '#D9DFE4',\n    ok: '#17734A', warn: '#9A5B00', stop: '#C42B2B',\n    stopTint: '#FBECEB', warnTint: '#FBF2E3',\n    slab: '#1C252C', slabInk: '#DCE3E8', slabMuted: '#8D9AA5', slabLine: '#2C3740',\n    ledOk: '#3DD68C', ledWarn: '#FFB224', ledFail: '#FF5A5F', ledOff: '#4A5660',\n  };\n  const toneColor = { ok: C.ok, warn: C.warn, stop: C.stop }[tone];\n  const font = \"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif\";\n  const mono = \"ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace\";\n\n  const subject = stopped\n    ? `SnapRAID STOPPED: no sync or scrub ran (${parsed.start_time || 'time unknown'})`\n    : (data.subject || `SnapRAID report, ${started}`);\n\n  // inbox preview text\n  const preheader = stopped\n    ? `${verdict}. ${parsed.stop_reason || ''}`\n    : `${verdict}.${failAll !== null ? ` Disk failure risk this year: ${failAll}%.` : ''}`;\n\n  // ---------- drive bays ----------\n  const ledColor = (j) => j === 'fail' ? C.ledFail : j === 'warn' ? C.ledWarn : j === 'ok' ? C.ledOk : C.ledOff;\n  const judgmentWord = (j) => j === 'fail' ? 'Failing' : j === 'warn' ? 'Watch' : j === 'ok' ? 'Healthy' : 'Not checked';\n\n  function metric(label, value, color) {\n    return `<div class=\"bay-m\" style=\"display:inline-block;vertical-align:top;width:25%;padding:0 0 2px 0;\">\n      <div class=\"num\" style=\"font-family:${font};font-size:17px;line-height:22px;font-weight:600;color:${color || C.slabInk};font-variant-numeric:tabular-nums;\">${value}</div>\n      <div style=\"font-family:${font};font-size:12px;line-height:16px;color:${C.slabMuted};\">${label}</div>\n    </div>`;\n  }\n\n  function bayRow(d, i, dim) {\n    const j = dim ? 'off' : d.judgment;\n    const led = ledColor(j);\n    const errs = n(d.error_count);\n    const fp = n(d.fail_probability);\n    const temp = n(d.temp_c);\n    return `<tr><td style=\"padding:${i ? '14px' : '4px'} 0 14px 0;${i ? `border-top:1px solid ${C.slabLine};` : ''}\">\n      <div style=\"font-size:0;\">\n        <div class=\"bay-id\" style=\"display:inline-block;vertical-align:top;width:100%;padding-bottom:10px;\">\n          <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>\n            <td style=\"vertical-align:top;padding:5px 12px 0 0;\">\n              <div style=\"width:10px;height:10px;border-radius:5px;background:${led};box-shadow:0 0 6px ${dim ? 'transparent' : led};font-size:0;line-height:0;\">&nbsp;</div>\n            </td>\n            <td style=\"vertical-align:top;\">\n              <div style=\"font-family:${font};font-size:16px;line-height:20px;font-weight:600;color:${C.slabInk};\">${esc(d.disk)} <span style=\"font-weight:400;color:${dim ? C.slabMuted : led};\">${dim ? `${judgmentWord(d.judgment)} last time` : judgmentWord(j)}</span></div>\n              <div style=\"font-family:${mono};font-size:12px;line-height:17px;color:${C.slabMuted};\">${esc(d.device)}&nbsp;&nbsp;${esc(d.model_or_serial)}</div>\n            </td>\n          </tr></table>\n        </div><!--\n     --><div class=\"bay-ms\" style=\"display:inline-block;vertical-align:top;width:100%;padding-left:22px;box-sizing:border-box;\">\n          ${metric('temp', temp === null ? '–' : `${temp}°C`, temp !== null && temp >= 45 && !dim ? C.ledWarn : null)}${metric('errors', fmtInt(errs), errs && !dim ? C.ledFail : null)}${metric('fail risk', fp === null ? '–' : `${fp}%`, fp !== null && fp >= 10 && !dim ? C.ledWarn : null)}${metric('powered on', years(n(d.power_on_days)))}\n        </div>\n        ${d.comment && !dim && j !== 'ok' ? `<div style=\"font-family:${font};font-size:13px;line-height:19px;color:${C.slabMuted};padding:8px 0 0 22px;\">${esc(d.comment)}</div>` : ''}\n      </div>\n    </td></tr>`;\n  }\n\n  let bays;\n  let bayCaption;\n  if (disks.length) {\n    bayCaption = 'Disks, checked this run';\n    bays = disks.map((d, i) => bayRow(d, i, false)).join('');\n  } else if (memory.lastSmart && Array.isArray(memory.lastSmart.disks) && memory.lastSmart.disks.length) {\n    bayCaption = `Disks were not checked this run. Last check: ${esc(shortTime(memory.lastSmart.at) || memory.lastSmart.at)}`;\n    bays = memory.lastSmart.disks.map((d, i) => bayRow(d, i, true)).join('');\n  }\n  // no SMART data at all: a plain line, not an empty dark slab\n  const baysHtml = bays\n    ? `<tr><td class=\"px\" style=\"padding:4px 12px 26px 12px;\">\n      <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" class=\"slab\" style=\"background:${C.slab};border-radius:14px;\">\n        <tr><td style=\"padding:16px 18px 6px 18px;\">\n          <div style=\"font-family:${font};font-size:13px;line-height:18px;color:${C.slabMuted};padding-bottom:12px;\">${bayCaption}</div>\n          <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">${bays}</table>\n        </td></tr>\n      </table>\n    </td></tr>`\n    : `<tr><td class=\"px muted\" style=\"padding:2px 20px 24px 20px;font-family:${font};font-size:14px;line-height:21px;color:${C.muted};\">Disks were not checked this run, and there’s no earlier SMART check on record yet.</td></tr>`;\n\n  // ---------- facts ----------\n  // facts drop the weekday (the header line has it) so dates fit the half-width phone column\n  const staleSync = (stopped || syncSkipped) && !!memory.lastSync;\n  const lastSync = stopped || syncSkipped\n    ? (memory.lastSync ? shortTime(memory.lastSync, true) : 'Not recorded yet')\n    : (shortTime(parsed.end_time, true) || 'This run');\n  const facts = [\n    ['Started', shortTime(parsed.start_time, true) || started],\n    ['Took', stopped ? 'Stopped early' : (shortDuration(parsed.duration || data.duration) || '–')],\n    ['Last complete sync', lastSync],\n    ['Disk failure risk', failAll === null ? 'Not checked' : `${failAll}% this year`],\n  ];\n  const riskTone = failAll === null ? null : failAll >= RISK_STOP ? 'stop' : failAll >= RISK_WARN ? 'warn' : 'ok';\n  const factTone = (i) => (i === 2 && staleSync) ? 'stop' : (i === 3 ? riskTone : null);\n  const factColor = (i) => ({ stop: C.stop, warn: C.warn, ok: C.ok }[factTone(i)] || C.ink);\n  const factCls = (i) => factTone(i) ? `t-${factTone(i)}` : 'ink';\n  const factsHtml = facts.map(([k, v], i) => `<div class=\"fact\" style=\"display:inline-block;vertical-align:top;width:50%;padding:0 12px 18px 0;box-sizing:border-box;\">\n      <div class=\"muted\" style=\"font-family:${font};font-size:13px;line-height:18px;color:${C.muted};\">${k}</div>\n      <div class=\"${factCls(i)} num\" style=\"font-family:${font};font-size:16px;line-height:22px;font-weight:600;color:${factColor(i)};font-variant-numeric:tabular-nums;\">${esc(v)}</div>\n    </div>`).join('');\n\n  // ---------- lists ----------\n  // one tinted panel per list, a tone dot per item (no side-stripe bars)\n  function panel(items, tone) {\n    const bg = tone === 'stop' ? C.stopTint : C.warnTint;\n    const dot = tone === 'stop' ? C.stop : C.warn;\n    return `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" class=\"${tone}-tint\" style=\"background:${bg};border-radius:10px;\">\n      <tr><td style=\"padding:14px 16px 4px 14px;\">\n        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">${items.map(t => `<tr>\n          <td style=\"vertical-align:top;width:20px;padding:7px 0 10px 0;\"><div class=\"${tone}-dot\" style=\"width:8px;height:8px;border-radius:4px;background:${dot};font-size:0;line-height:0;\">&nbsp;</div></td>\n          <td class=\"ink\" style=\"vertical-align:top;padding:0 0 10px 0;font-family:${font};font-size:15px;line-height:22px;color:${C.ink};\">${esc(t)}</td>\n        </tr>`).join('')}</table>\n      </td></tr>\n    </table>`;\n  }\n  const problemItems = problems.map(p => p.message);\n  if (stopped && parsed.stop_reason && !problemItems.some(m => m && m.includes(parsed.stop_reason))) {\n    problemItems.unshift(`The script said: “${parsed.stop_reason}”`);\n  }\n  const steps = stopped\n    ? ['Run snapraid status on Ollivanders to see what’s out of date.', 'Then run a sync by hand. The next 4 AM run picks up from there.']\n    : [];\n\n  // ---------- file changes ----------\n  const fc = data.file_changes || parsed.files || {};\n  const changes = [['added', fc.added], ['deleted', fc.deleted], ['updated', fc.updated], ['moved', fc.moved], ['copied', fc.copied], ['unchanged', fc.equal]];\n  const changesHtml = changes.map(([k, v]) => `<div class=\"chg\" style=\"display:inline-block;vertical-align:top;width:33.33%;padding:0 8px 16px 0;box-sizing:border-box;\">\n      <div class=\"${k === 'deleted' && v ? 't-warn' : (v ? 'ink' : 'muted')} num\" style=\"font-family:${font};font-size:22px;line-height:28px;font-weight:600;color:${k === 'deleted' && v ? C.warn : (v ? C.ink : C.muted)};font-variant-numeric:tabular-nums;letter-spacing:-0.3px;\">${fmtInt(n(v) ?? 0)}</div>\n      <div class=\"muted\" style=\"font-family:${font};font-size:13px;line-height:18px;color:${C.muted};\">${k}</div>\n    </div>`).join('');\n\n  const rule = `<tr><td class=\"px\" style=\"padding:0 20px;\"><div class=\"line\" style=\"border-top:1px solid ${C.line};font-size:0;line-height:0;\">&nbsp;</div></td></tr>`;\n  const section = (title, inner) => `<tr><td class=\"px\" style=\"padding:22px 20px 8px 20px;\">\n      <div class=\"ink\" style=\"font-family:${font};font-size:15px;line-height:20px;font-weight:600;color:${C.ink};padding-bottom:14px;\">${title}</div>\n      ${inner}\n    </td></tr>`;\n\n  let body = '';\n\n  // hero\n  body += `<tr><td class=\"px\" style=\"padding:28px 20px 24px 20px;\">\n      <div class=\"muted\" style=\"font-family:${font};font-size:13px;line-height:18px;color:${C.muted};padding-bottom:10px;\">SnapRAID on Ollivanders, ${esc(started)}</div>\n      <div class=\"verdict t-${tone}\" style=\"font-family:${font};font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.5px;color:${toneColor};\">${esc(verdict)}</div>\n      ${lede ? `<div class=\"ink\" style=\"font-family:${font};font-size:16px;line-height:24px;color:${C.ink};padding-top:10px;max-width:560px;\">${esc(lede)}</div>` : ''}\n    </td></tr>`;\n\n  // what needs you\n  if (problemItems.length || steps.length) {\n    let inner = problemItems.length ? panel(problemItems, 'stop') : '';\n    if (steps.length) {\n      inner += `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:${problemItems.length ? 16 : 0}px;\">${steps.map((s, i) => `<tr>\n        <td class=\"muted num\" style=\"vertical-align:top;width:24px;padding:0 0 8px 0;font-family:${font};font-size:15px;line-height:22px;color:${C.muted};\">${i + 1}.</td>\n        <td class=\"ink\" style=\"vertical-align:top;padding:0 0 8px 0;font-family:${font};font-size:15px;line-height:22px;color:${C.ink};\">${esc(s).replace('snapraid status', `<span style=\"font-family:${mono};font-size:14px;\">snapraid status</span>`)}</td></tr>`).join('')}</table>`;\n    }\n    body += rule + section('What needs you', inner);\n  }\n  body += rule;\n\n  // facts\n  body += `<tr><td class=\"px\" style=\"padding:22px 20px 4px 20px;\"><div style=\"font-size:0;\">${factsHtml}</div></td></tr>`;\n\n  // drive bays (the one bold element)\n  body += baysHtml;\n\n  if (warnings.length) {\n    body += rule + section('Warnings', panel(warnings, 'warn'));\n  }\n\n  if (!stopped) {\n    body += rule;\n    body += `<tr><td class=\"px\" style=\"padding:22px 20px 8px 20px;\">\n      <div class=\"ink\" style=\"font-family:${font};font-size:15px;line-height:20px;font-weight:600;color:${C.ink};padding-bottom:14px;\">File changes</div>\n      <div style=\"font-size:0;\">${changesHtml}</div></td></tr>`;\n  }\n\n  const html = `<!DOCTYPE html>\n<html lang=\"en\" xmlns=\"http://www.w3.org/1999/xhtml\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<meta name=\"x-apple-disable-message-reformatting\">\n<meta name=\"format-detection\" content=\"telephone=no,date=no,address=no\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<meta name=\"supported-color-schemes\" content=\"light dark\">\n<title>${esc(subject)}</title>\n<style>\nbody { margin:0 !important; padding:0 !important; -webkit-text-size-adjust:100%; }\n@media (min-width: 640px) {\n  .px { padding-left:36px !important; padding-right:36px !important; }\n  .verdict { font-size:34px !important; line-height:40px !important; }\n  .fact { width:25% !important; }\n  .chg { width:16.66% !important; }\n  .bay-id { width:38% !important; padding-bottom:0 !important; }\n  .bay-ms { width:62% !important; padding-left:0 !important; }\n  .card { border-radius:18px !important; }\n  .outer { padding:32px 16px !important; }\n}\n</style>\n<style>\n:root { color-scheme: light dark; supported-color-schemes: light dark; }\n@media (prefers-color-scheme: dark) {\n  .canvas, body { background:#0B0F12 !important; }\n  .card { background:#141B20 !important; border-color:#222C34 !important; }\n  .ink { color:#E6EBEF !important; }\n  .muted { color:#97A3AD !important; }\n  .line { border-color:#26313A !important; }\n  .slab { background:#0A0E11 !important; }\n  .t-ok { color:#5BD69A !important; }\n  .t-warn { color:#F4B04A !important; }\n  .t-stop { color:#FF7B7B !important; }\n  .stop-tint { background:#2A1719 !important; }\n  .warn-tint { background:#2A2113 !important; }\n  .stop-dot { background:#FF7B7B !important; }\n  .warn-dot { background:#F4B04A !important; }\n}\n</style>\n</head>\n<body class=\"canvas\" style=\"margin:0;padding:0;background:${C.canvas};\">\n<div style=\"display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${C.canvas};\">${esc(preheader)}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" class=\"canvas\" style=\"background:${C.canvas};\">\n  <tr><td class=\"outer\" align=\"center\" style=\"padding:12px 8px;\">\n    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" class=\"card\" style=\"max-width:720px;background:${C.surface};border:1px solid ${C.line};border-radius:14px;\">\n      ${body}\n    </table>\n    <div class=\"muted\" style=\"font-family:${font};font-size:12px;line-height:18px;color:${C.muted};padding:14px 8px 4px 8px;max-width:720px;\">Sent by the SnapRAID Summarizer in n8n after the 4 AM run on Ollivanders.</div>\n  </td></tr>\n</table>\n</body>\n</html>`;\n\n  return { subject, html };\n}\n\nconst data = $json.output;\nconst parsed = $('Detect stopped run').first().json;\nconst store = $getWorkflowStaticData('global');\nconst out = renderReport(data, parsed, { lastSync: store.lastSync, lastSmart: store.lastSmart });\n\nif (!parsed.stopped && parsed.job_statuses && parsed.job_statuses.sync && parsed.job_statuses.sync.success) {\n  store.lastSync = parsed.end_time || parsed.start_time;\n}\nif (Array.isArray(data.disk_health) && data.disk_health.length) {\n  store.lastSmart = { at: parsed.start_time, disks: data.disk_health };\n}\n\nreturn out;\n"
+      }
+    },
+    {
+      "name": "HTML",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        816,
+        192
+      ],
+      "parameters": {
+        "html": "{{ $json.html }}"
+      }
+    },
+    {
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        816,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "<FROM_EMAIL>",
+        "toEmail": "<TO_EMAIL>",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "<CREDENTIAL_ID>",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "name": "Detect stopped run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        -96
+      ],
+      "parameters": {
+        "jsCode": "// Flags a run that the SnapRAID script stopped before its jobs, so it can't pass as a normal report.\nconst rawBody = $('Webhook').first().json.body || '';\nconst log = rawBody\n  .replace(/<br\\s*\\/?>/gi, '\\n')\n  .replace(/<\\/(?:p|div|h[1-6])>/gi, '\\n')\n  .replace(/<[^>]+>/g, '')\n  .replace(/&nbsp;/g, ' ')\n  .replace(/&gt;/g, '>')\n  .replace(/&lt;/g, '<')\n  .replace(/&amp;/g, '&');\n\nconst finished = /All jobs ended/i.test(log);\nconst stopMatch = log.match(/^[^\\n]*Stopping the script[^\\n]*$/mi);\nconst alreadyRunning = /SnapRAID is already running/i.test(log);\n\nlet reason = null;\nif (stopMatch) {\n  reason = stopMatch[0].trim();\n} else if (alreadyRunning) {\n  reason = 'Another SnapRAID process was already running, so the script skipped its jobs.';\n} else if (!finished) {\n  reason = 'The script log ends without \"All jobs ended\", so the run did not finish.';\n}\n\nreturn {\n  ...$json,\n  run_status: reason ? 'stopped' : 'completed',\n  stopped: !!reason,\n  stop_reason: reason,\n};\n",
+        "mode": "runOnceForEachItem"
+      }
+    },
+    {
+      "name": "Flag stopped run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        -96
+      ],
+      "parameters": {
+        "jsCode": "// Forces the STOPPED subject on a stopped run. The Code1 template draws the stopped state itself,\n// so the html passes through unchanged.\nconst parsed = $('Detect stopped run').first().json;\nif (parsed.stopped !== true) {\n  return $json;\n}\n\nreturn {\n  subject: `SnapRAID STOPPED: no sync or scrub ran (${parsed.start_time || 'time unknown'})`,\n  html: $json.html,\n};\n",
+        "mode": "runOnceForEachItem"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Detect stopped run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect stopped run": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Flag stopped run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flag stopped run": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "<ERROR_WORKFLOW_ID>"
+  }
+}

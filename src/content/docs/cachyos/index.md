@@ -16,8 +16,8 @@ Your choices for partitioning and file systems may (and probably should) be diff
 
 | Drive        | File System | Mount Point     | Note                            |
 | ------------ | ----------- | --------------- | ------------------------------- |
-| HDD1         | XFS         | /mnt/data1      | These are my data drives/hdds   |
-| HDD{2..4}    | XFS         | /mnt/data{2..4} | Using mergerfs to mount them and snapraid for parity |
+| HDD1         | XFS         | /mnt/disk1      | These are my data drives/hdds   |
+| HDD{2..4}    | XFS         | /mnt/disk{2..4} | Pooled at /data by mergerfs, with SnapRAID parity ([Storage](/storage/)) |
 | HDD5         | XFS         | /mnt/snap1      | The snapraid parity drive       |
 | SSD1 Part 1  | FAT32       | /boot/efi       | Boot efi partition, use boot and esp flags |
 | SSD1 Part 2  | EXT4        | /home           | Home partition                  |
