@@ -1,0 +1,9 @@
+# ~/.config/systemd/user/: rebase the OpenDisplay fork onto a new upstream release and rebuild the receiver.
+[Unit]
+Description=Sync the OpenDisplay fork and rebuild the receiver
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/opendisplay-sync-fork
+Nice=10

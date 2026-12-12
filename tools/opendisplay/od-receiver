@@ -1,0 +1,14 @@
+#!/bin/bash
+# od-receiver: the fork's build (~/.local/lib/opendisplay/od-receiver, from sync-fork.sh) when present, else the
+# packaged /usr/bin/od-receiver; with GStreamer 1.28.10's libgstcodecs while the system has an older one.
+# 1.28.10 (commit 2324e443) stops nvh264dec holding every frame until the next arrives
+# (Mac VideoToolbox streams fill the 6-slot DPB): decode 34 ms -> 5.5 ms, and no 1 s lag on a still desktop.
+# Delete this file and ~/.local/lib/gst-codecs-1.28.10 once `pacman -Q gst-plugins-bad-libs` is 1.28.10 or newer.
+L=$HOME/.local/lib/gst-codecs-1.28.10
+sys=$(pacman -Q gst-plugins-bad-libs 2>/dev/null | awk '{print $2}')
+if [ -d "$L" ] && [ "$(vercmp "${sys%%-*}" 1.28.10)" -lt 0 ]; then
+  export LD_LIBRARY_PATH=$L${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+fi
+bin=$HOME/.local/lib/opendisplay/od-receiver
+[ -x "$bin" ] || bin=/usr/bin/od-receiver
+exec "$bin" "$@"

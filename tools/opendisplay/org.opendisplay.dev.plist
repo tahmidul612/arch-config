@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Mac ~/Library/LaunchAgents/: open OpenDisplay Dev in the background at login.
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.opendisplay.dev.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>org.opendisplay.dev</string>
+  <key>ProgramArguments</key>
+  <array><string>/usr/bin/open</string><string>-g</string><string>-a</string><string>/Applications/OpenDisplay Dev.app</string></array>
+  <key>RunAtLoad</key><true/>
+</dict>
+</plist>
