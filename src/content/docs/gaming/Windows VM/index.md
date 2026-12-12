@@ -48,7 +48,7 @@ As of 2026-11-21. "Confirmed" means it was used in a real session; "tested" mean
 | Display | lg mode: guest at 1080p, Looking Glass client upscales to the 4K LG over DP with FSR 1 (default); hdmi mode: Windows at 4K on the LG's HDMI input; switched with `vm-display` | Both modes and the switching confirmed clean; 1080p + FSR measured as sharp as a 4K guest for a simulated Remote Play stream ([Display](/gaming/windows-vm/display/#resolution-and-upscaling)); a real Remote Play session through Looking Glass not yet |
 | Recording | Host OBS from Looking Glass, NVENC HEVC, 1080p60 (`vm-rec`) | Benchmarks only |
 | Controller | Virtual DS4 from the Xbox pad (`ds4gadget.py`), run by `ds4-vm.service` only while Remote Play is open | Gadget confirmed (6+ hours, started by hand); the service tested only |
-| Keyboard and mouse | lg mode: the Looking Glass client. hdmi mode: Deskflow 1.27, TLS pinned, UFW rule on `virbr0`, started by `vm-display` | Deskflow confirmed on the HDMI monitor (mouse, keyboard, clipboard) |
+| Keyboard and mouse | lg mode: the Looking Glass client. hdmi mode: Deskflow 1.27, TLS pinned, UFW rule on `virbr0`; `vm-display` adds the VM to the layout of a server that also serves the Mac | Deskflow confirmed on the HDMI monitor (mouse, keyboard, clipboard) |
 | Audio | QEMU PipeWire backend, `win11_vm` loopback sink | Backend confirmed ("works and in sync"); the sink tested, including a VM restart |
 | Idle shutdown | `IdleShutdown` task: 60 min without input and without a stream | Running; not yet observed over days |
 | Old: Xbox pad in the VM + ViGEmBus | | Failed; Remote Play ignores it |

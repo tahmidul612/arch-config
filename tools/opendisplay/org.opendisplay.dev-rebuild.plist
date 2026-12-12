@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Mac ~/Library/LaunchAgents/: daily rebuild of OpenDisplay Dev when the fork's `local` branch moved
+     (after the desktop's 04:30 sync; launchd runs a missed time at the next wake). Fill in <USER>.
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.opendisplay.dev-rebuild.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>org.opendisplay.dev-rebuild</string>
+  <key>ProgramArguments</key>
+  <array><string>/Users/&lt;USER&gt;/.local/bin/opendisplay-dev-rebuild</string></array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>5</integer><key>Minute</key><integer>15</integer></dict>
+  <key>StandardOutPath</key><string>/tmp/opendisplay-dev-rebuild.log</string>
+  <key>StandardErrorPath</key><string>/tmp/opendisplay-dev-rebuild.log</string>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>10</integer>
+</dict>
+</plist>

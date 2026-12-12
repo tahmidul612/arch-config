@@ -1,0 +1,12 @@
+# ~/.config/systemd/user/: daily check for a new OpenDisplay release.
+#   systemctl --user enable --now opendisplay-fork-sync.timer
+[Unit]
+Description=Daily OpenDisplay fork sync
+
+[Timer]
+OnCalendar=*-*-* 04:30
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

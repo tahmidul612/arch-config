@@ -171,7 +171,7 @@ What was tried and dropped, with the reason. None of these are steps to follow.
 | Option | Result | Why |
 | --- | --- | --- |
 | Deskflow 1.27 | **Used** | |
-| Deskflow always on from autostart | Superseded | A second input path in lg mode; now started only in hdmi mode. |
+| Deskflow always on from autostart | Superseded | A second input path in lg mode. Since 2026-12-12 the server is always on again, for the Mac, but the VM is in its layout only in hdmi mode. |
 | Lan Mouse | Not tried | Named fallback if Deskflow misbehaves on Wayland. |
 | Input Leap, Barrier | Not tried | Archived / unmaintained and X11 only. |
 | nftables rule via `/etc/nftables.conf` | Failed | nftables.service was inactive; loading the file added a stray drop-policy table for about 4 minutes. Removed and replaced by a UFW rule. |

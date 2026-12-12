@@ -18,9 +18,10 @@
 #   vm-display toggle  lg <-> hdmi (what the LG-input shortcuts and the VM's Ctrl+Alt+F11 do, via lg-input)
 #   vm-display status  show the mode, LG input, VM layout and client state
 #   vm-display client  (re)start the Looking Glass client on DP-1 only (with the current picture profile)
-#   vm-display deskflow on|off|sync   Deskflow server (keyboard/mouse into the VM off DP-2's left edge):
-#                      only needed in hdmi mode (in lg mode the Looking Glass client passes input itself).
-#                      lg stops it, hdmi starts it; 'sync' (run at login by the autostart entry) follows the mode.
+#   vm-display deskflow on|off|sync   Deskflow server: the Mac off DP-2's right edge in both modes, the VM off
+#                      DP-2's left edge in hdmi mode only (in lg mode the Looking Glass client passes input itself).
+#                      lg and hdmi switch its layout (~/.config/Deskflow/layouts/<mode>.conf) and restart a running
+#                      server; 'sync' (run at login by the autostart entry) applies the layout and starts it.
 #   vm-display launch [--display lg|hdmi] [--picture fsr|native] [--no-switch] [--remote-play]
 #                     [--ds4 on|off|keep] [--record] [--dry-run]
 #                      start the VM if needed, wait for Windows' login, then set up the display path and the extras.
@@ -115,11 +116,29 @@ deskflow_off(){
   for _ in $(seq 10); do deskflow_running || { log "deskflow stopped"; return 0; }; sleep 0.5; done
   pkill -9 -x deskflow 2>/dev/null; pkill -9 -f '^/usr/bin/deskflow-core server' 2>/dev/null; log "deskflow killed"
 }
-deskflow_sync(){ if [ "$(cat "$STATE/mode" 2>/dev/null)" = hdmi ]; then deskflow_on; else deskflow_off; fi; }
+DF_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/Deskflow
+deskflow_layout(){  # $1 = lg|hdmi. The VM is a Deskflow computer only in hdmi mode, so the Meta+D toggle
+  # (switchToNextScreen, which visits every connected computer) stays host <-> Mac in lg mode.
+  local conf=$DF_DIR/Deskflow.conf src=$DF_DIR/layouts/$1.conf has=0 want=0 was=0
+  [ -f "$src" ] && [ -f "$conf" ] || { log "deskflow: $src or $conf missing"; return 1; }
+  grep -qx "\[computer_$VM\]" "$conf" && has=1
+  [ "$1" = hdmi ] && want=1
+  cmp -s "$src" "$DF_DIR/deskflow-server.conf" && [ $has = $want ] && return 0
+  deskflow_running && { was=1; deskflow_off; }   # the core reads both files only at start
+  cp "$src" "$DF_DIR/deskflow-server.conf"
+  if [ $want = 1 ] && [ $has = 0 ]; then printf '\n[computer_%s]\nname=%s\n' "$VM" "$VM" >> "$conf"
+  elif [ $want = 0 ] && [ $has = 1 ]; then
+    awk -v s="[computer_$VM]" '$0==s{skip=1;next} /^\[/{skip=0} !skip' "$conf" > "$conf.tmp" && mv "$conf.tmp" "$conf"
+  fi
+  log "deskflow layout: $1"
+  [ $was = 1 ] && deskflow_on
+  return 0
+}
+deskflow_sync(){ deskflow_layout "$(cat "$STATE/mode" 2>/dev/null || echo lg)"; deskflow_on; }
 to_lg(){  # $1 = noclient: leave the LG on the host desktop
   echo lg > "$STATE/mode"
   vm_running || echo fsr > "$STATE/picture"   # the picture file follows the guest, and a booting guest comes up at 1080p
-  deskflow_off                              # the Looking Glass client passes keyboard/mouse in this mode
+  deskflow_layout lg                        # the Looking Glass client passes keyboard/mouse to the VM; Deskflow keeps the Mac
   lg-input auto off >/dev/null
   # switch the LG back to DP while the VM's HDMI is still alive (the VM sends that command), then trim the VM layout
   step input run
@@ -153,6 +172,7 @@ to_hdmi(){  # $1 = noswitch: leave the LG on the host
   step layout ok hdmi
   echo hdmi > "$STATE/mode"
   step deskflow run
+  deskflow_layout hdmi
   if deskflow_on; then step deskflow ok; else log "deskflow failed to start: use the Looking Glass client or the VM's console for input"; step deskflow fail "use the VM's console for input"; fi
   if [ "${1:-}" = noswitch ]; then   # the watcher turns DP-1 off once the LG is switched to HDMI by hand
     lg-input auto on >/dev/null; step input skip "left on the host"; notify "Windows is on HDMI; the LG still shows the host"; return 0
