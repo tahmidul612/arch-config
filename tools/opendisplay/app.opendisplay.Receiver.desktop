@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OpenDisplay Receiver
+Comment=Show the Mac's screen in a window (OpenDisplay, the fork's build)
+Exec=sh -c 'systemctl --user start od-receiver'
+Icon=video-display
+Terminal=false
+Categories=Utility;
+Keywords=display;sidecar;screen;mac;mirror;
+StartupWMClass=app.opendisplay.Receiver

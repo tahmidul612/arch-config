@@ -37,18 +37,17 @@ Check: `nc -vz -G 3 <HOST>.local 9000` on the Mac says "succeeded", and `sudo uf
 
 ### 1. The fork
 
-Both ends are built from a fork, [tahmidul612/opendisplay](https://github.com/tahmidul612/opendisplay). Its `local` branch is upstream's newest release tag plus one patch: two receiver options for its mDNS advertisement (below). On the Mac the fork builds the Debug app, which is the only build that accepts a bitrate override ([The Mac](#5-the-mac)).
+Both ends are built from a fork, [tahmidul612/opendisplay](https://github.com/tahmidul612/opendisplay). Its `local` branch is upstream's newest release tag plus two patches: receiver options for its mDNS advertisement (below), and a Mac setting that keeps reconnecting ([The Mac](#5-the-mac)). Neither upstream build is installed. On the Mac the fork builds the Debug app, which is the only build that accepts a bitrate override ([The Mac](#5-the-mac)).
 
 ```bash
 git clone -o upstream https://github.com/peetzweg/opendisplay ~/Documents/repos/opendisplay
 cd ~/Documents/repos/opendisplay
 git remote add origin ssh://git@github.com/tahmidul612/opendisplay && git fetch origin && git switch local
-cd linux/packaging/arch/opendisplay-receiver && makepkg -si   # the unit file and desktop entry
-cd ~/Documents/repos/opendisplay && cargo build --release --locked --manifest-path linux/Cargo.toml -p od-receiver
+cargo build --release --locked --manifest-path linux/Cargo.toml -p od-receiver
 install -Dm755 linux/target/release/od-receiver ~/.local/lib/opendisplay/od-receiver
 ```
 
-The upstream package still provides the `systemd --user` unit and the desktop entry; the wrapper below runs the fork's binary from `~/.local/lib/opendisplay/` instead of `/usr/bin/od-receiver`, so rebuilds need no root.
+The binary lives in `~/.local/lib/opendisplay/`, so rebuilds need no root. The runtime dependencies are the upstream package's: `gtk4`, `gstreamer`, `gst-plugins-base`, `gst-plugins-bad`, `gst-libav`. The upstream Arch package (`opendisplay-receiver`) is not installed; this repo carries its unit file and desktop entry instead. Removing an earlier install: `sudo pacman -R opendisplay-receiver` (no `-s`: `gst-plugins-bad` and `gst-libav` must stay).
 
 :::why[mDNS patch]
 The receiver has its own mDNS responder, and it claims `<host>.local`, which avahi-daemon already owns. It loses that conflict and renames itself, so the Mac lists "Ollivanders" and "Ollivanders (2)". It also announces the host's container and VLAN-shim addresses, which the Mac can reach only through the gateway, if at all. `--mdns-host` gives the advertisement a name of its own; `--mdns-interface` keeps it on the LAN interface.
@@ -83,12 +82,12 @@ Check: `journalctl --user -u od-receiver -o cat | grep stats | tail -1` shows `n
 ### 3. Run it as a user service, in a window
 
 ```bash
-mkdir -p ~/.config/systemd/user/od-receiver.service.d
-cp tools/opendisplay/od-receiver.override.conf ~/.config/systemd/user/od-receiver.service.d/override.conf
+cp tools/opendisplay/od-receiver.service ~/.config/systemd/user/
+install -Dm644 tools/opendisplay/app.opendisplay.Receiver.desktop ~/.local/share/applications/
 systemctl --user daemon-reload && systemctl --user enable --now od-receiver
 ```
 
-The override runs the wrapper with `--windowed --decoder nvh264dec --mdns-interface eth0 --mdns-host %H-opendisplay`. The packaged unit alone starts `/usr/bin/od-receiver` fullscreen on the first monitor; both restart it if it crashes.
+[`od-receiver.service`](https://github.com/tahmidul612/arch-config/blob/main/tools/opendisplay/od-receiver.service) starts with the graphical session and restarts the receiver if it crashes. It runs the wrapper with `--windowed --decoder nvh264dec --mdns-interface eth0 --mdns-host %H-opendisplay`. The desktop entry (OpenDisplay Receiver in the launcher) starts the service.
 
 Check: `systemctl --user is-active od-receiver` says `active`, and `timeout 12 avahi-browse -rpt _opensidecar._tcp | grep '^=;eth0'` shows one entry, at `<host>-opendisplay.local` and the LAN address.
 
@@ -108,8 +107,9 @@ Check: the stats line says `streamConfig h264 2880x1864`, and text in the window
 
 ### 5. The Mac
 
-- **OpenDisplay Dev**, built from the fork, in place of the release app. Release builds send Best at a fixed 18 Mbit/s; the Debug build reads a `bitrate` default (in Mbit/s). At 18 the Mac's encoder smears fine text while it moves; upstream measured about 5 dB better picture at 50 ([#322](https://github.com/peetzweg/opendisplay/issues/322)), and 50 is 3% of this Mac's 5 GHz link. Mirror mode, quality **Best**. Grant it Screen Recording (and Local Network) once.
+- **OpenDisplay Dev**, built from the fork; the release app is uninstalled (`/Applications/OpenDisplay.app`, its `com.peetzweg.opensidecar.mac` preferences, caches and logs). Release builds send Best at a fixed 18 Mbit/s; the Debug build reads a `bitrate` default (in Mbit/s). At 18 the Mac's encoder smears fine text while it moves; upstream measured about 5 dB better picture at 50 ([#322](https://github.com/peetzweg/opendisplay/issues/322)), and 50 is 3% of this Mac's 5 GHz link. Mirror mode, quality **Best**. Grant it Screen Recording (and Local Network) once.
 - **Sparkle off** for the Dev app: it carries the release app's update feed, and an update would replace it with the release build.
+- **Reconnect**: upstream reconnects a remembered receiver only in the first 12 s after the app starts. The fork's `wifiAutoConnectAlways` dials it whenever it is visible without a session, so the Mac comes back by itself after the receiver restarts (the nightly rebuild), the desktop reboots or the Mac wakes. Connect once by hand so it is remembered; a manual Disconnect forgets it again.
 
 ```bash
 # on the Mac, from the fork's clone (~/Developer/opendisplay); the first build also does xcodegen
@@ -117,13 +117,14 @@ Check: the stats line says `streamConfig h264 2880x1864`, and text in the window
 D=com.peetzweg.opensidecar.mac.debug
 defaults write $D mode mirror; defaults write $D quality best; defaults write $D bitrate -int 50
 defaults write $D SUEnableAutomaticChecks -bool false; defaults write $D SUAutomaticallyUpdate -bool false
+defaults write $D wifiAutoConnectAlways -bool true
 cp tools/opendisplay/org.opendisplay.dev.plist ~/Library/LaunchAgents/   # start at login
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.opendisplay.dev.plist
 ```
 
 [`mac-rebuild.sh`](https://github.com/tahmidul612/arch-config/blob/main/tools/opendisplay/mac-rebuild.sh) builds the Debug configuration with optimisation on (`-O`) and signs it ad hoc with a fixed designated requirement, as upstream's `run.sh` does, so macOS keeps the Screen Recording grant across rebuilds. It signs only the outer app; `--deep` breaks Sparkle's helpers. A developer certificate doesn't work over SSH or from launchd: the login keychain is locked there (`errSecInternalComponent`).
 
-Check: `~/Library/Logs/OpenDisplay Dev/opendisplay.log` says `encoder ready: 2880x1864 H264 50Mbps`.
+Check: `~/Library/Logs/OpenDisplay Dev/opendisplay.log` says `encoder ready: 2880x1864 H264 50Mbps`. Then `systemctl --user stop od-receiver`, wait 20 s, start it: the Mac connects again within about 10 s.
 
 - **System Settings → Displays**: **Default** (1440×932 points). macOS then draws the panel's own 2880×1864 pixels, and the stream goes out at that size, unscaled. With **More Space** (1710×1107) macOS draws 3420×2214, which the sender has to shrink to fit the monitor's 2160 rows.
 - **AirDrop**: Contacts Only or No One. On Everyone, the Mac's Wi-Fi pauses about 75 ms twice a second and the picture hitches ([README](https://github.com/peetzweg/opendisplay#readme)).
