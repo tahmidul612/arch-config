@@ -39,6 +39,7 @@ export default defineConfig({
 				{ label: 'cachyos', items: [{ autogenerate: { directory: 'cachyos' } }] },
 				{ label: 'development-tools', items: [{ autogenerate: { directory: 'development-tools' } }] },
 				{ label: 'gaming', items: [{ autogenerate: { directory: 'gaming' } }] },
+				{ label: 'storage', items: [{ autogenerate: { directory: 'storage' } }] },
 				{ label: 'utilities', items: [{ autogenerate: { directory: 'utilities' } }] },
 			],
 		}),

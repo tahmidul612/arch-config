@@ -235,3 +235,4 @@ pyrightconfig.json
 # Astro
 node_modules/
 .astro/
+tools/snapraid/n8n/email/preview/
