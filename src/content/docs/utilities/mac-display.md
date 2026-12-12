@@ -7,7 +7,7 @@ meta: "OpenDisplay 1.33.0 (fork) · Deskflow 1.27.0 · GStreamer 1.28.9 + 1.28.1
 The MacBook (Portkey) mirrors its screen into a window on the desktop (Ollivanders), pixel for pixel, and the desktop's keyboard and mouse drive it. Two separate tools do the two halves:
 
 - [OpenDisplay](https://github.com/peetzweg/opendisplay) sends the picture. The Mac app is the sender, `od-receiver` on Linux shows it. It is open source, needs no account, and talks over one TCP connection on the LAN. Both ends run from a fork with one small patch, and the Mac runs the Debug build for its bitrate setting.
-- [Deskflow](https://github.com/deskflow/deskflow) shares the keyboard, mouse and clipboard. The desktop is the server; the Mac sits off the right edge of DP-2, and a key jumps between them. The same server drives the [Windows VM](/gaming/windows-vm/input/#deskflow-keyboard-and-mouse).
+- [Deskflow](https://github.com/deskflow/deskflow) shares the keyboard, mouse and clipboard. The desktop is the server; the Mac sits off the right edge of DP-2. The same server drives the [Windows VM](/gaming/windows-vm/input/#deskflow-keyboard-and-mouse).
 
 OpenDisplay's Linux receiver sends only pointer input back, never the keyboard ([#147](https://github.com/peetzweg/opendisplay/issues/147), [#567](https://github.com/peetzweg/opendisplay/issues/567)), and in Mirror mode not even the pointer ([#110](https://github.com/peetzweg/opendisplay/issues/110)). That is why Deskflow does the input.
 
@@ -37,7 +37,7 @@ Check: `nc -vz -G 3 <HOST>.local 9000` on the Mac says "succeeded", and `sudo uf
 
 ### 1. The fork
 
-Both ends are built from a fork, [tahmidul612/opendisplay](https://github.com/tahmidul612/opendisplay). Its `local` branch is upstream's newest release tag plus two patches: receiver options for its mDNS advertisement (below), and a Mac setting that keeps reconnecting ([The Mac](#5-the-mac)). Neither upstream build is installed. On the Mac the fork builds the Debug app, which is the only build that accepts a bitrate override ([The Mac](#5-the-mac)).
+Both ends are built from a fork, [tahmidul612/opendisplay](https://github.com/tahmidul612/opendisplay). Its `local` branch is upstream's newest release tag plus four patches: receiver options for its mDNS advertisement (below) and for leaving the pointer alone ([Run it as a user service](#3-run-it-as-a-user-service-in-a-window)); on the Mac, a setting that keeps reconnecting, and recovery of a Mirror capture that stops when the Mac's display sleeps ([The Mac](#5-the-mac)). Neither upstream build is installed. On the Mac the fork builds the Debug app, which is the only build that accepts a bitrate override ([The Mac](#5-the-mac)).
 
 ```bash
 git clone -o upstream https://github.com/peetzweg/opendisplay ~/Documents/repos/opendisplay
@@ -87,7 +87,7 @@ install -Dm644 tools/opendisplay/app.opendisplay.Receiver.desktop ~/.local/share
 systemctl --user daemon-reload && systemctl --user enable --now od-receiver
 ```
 
-[`od-receiver.service`](https://github.com/tahmidul612/arch-config/blob/main/tools/opendisplay/od-receiver.service) starts with the graphical session and restarts the receiver if it crashes. It runs the wrapper with `--windowed --decoder nvh264dec --mdns-interface eth0 --mdns-host %H-opendisplay`. The desktop entry (OpenDisplay Receiver in the launcher) starts the service.
+[`od-receiver.service`](https://github.com/tahmidul612/arch-config/blob/main/tools/opendisplay/od-receiver.service) starts with the graphical session and restarts the receiver if it crashes. It runs the wrapper with `--windowed --no-pointer-input --decoder nvh264dec --mdns-interface eth0 --mdns-host %H-opendisplay`. Upstream's window hides the desktop's cursor over the picture and sends clicks to the Mac as touches, which Mirror mode ignores; `--no-pointer-input` (fork) keeps the cursor and sends nothing, since Deskflow does the input. The desktop entry (OpenDisplay Receiver in the launcher) starts the service.
 
 Check: `systemctl --user is-active od-receiver` says `active`, and `timeout 12 avahi-browse -rpt _opensidecar._tcp | grep '^=;eth0'` shows one entry, at `<host>-opendisplay.local` and the LAN address.
 
@@ -110,6 +110,7 @@ Check: the stats line says `streamConfig h264 2880x1864`, and text in the window
 - **OpenDisplay Dev**, built from the fork; the release app is uninstalled (`/Applications/OpenDisplay.app`, its `com.peetzweg.opensidecar.mac` preferences, caches and logs). Release builds send Best at a fixed 18 Mbit/s; the Debug build reads a `bitrate` default (in Mbit/s). At 18 the Mac's encoder smears fine text while it moves; upstream measured about 5 dB better picture at 50 ([#322](https://github.com/peetzweg/opendisplay/issues/322)), and 50 is 3% of this Mac's 5 GHz link. Mirror mode, quality **Best**. Grant it Screen Recording (and Local Network) once.
 - **Sparkle off** for the Dev app: it carries the release app's update feed, and an update would replace it with the release build.
 - **Reconnect**: upstream reconnects a remembered receiver only in the first 12 s after the app starts. The fork's `wifiAutoConnectAlways` dials it whenever it is visible without a session, so the Mac comes back by itself after the receiver restarts (the nightly rebuild), the desktop reboots or the Mac wakes. Connect once by hand so it is remembered; a manual Disconnect forgets it again.
+- **Display sleep**: when the Mac's screen turns off, macOS stops the Mirror capture ("Failed to find any displays or windows to capture"). Upstream rebuilds a stopped capture only in Extend mode, so the window kept the last frame after unlock; the fork rebuilds it in Mirror mode too, once the screen is unlocked.
 
 ```bash
 # on the Mac, from the fork's clone (~/Developer/opendisplay); the first build also does xcodegen
@@ -185,25 +186,15 @@ The first start asks for **Accessibility**; until it is on, Deskflow quits right
 
 Check: `ss -tn | grep 24800` on the host shows an established connection from the Mac, and the mouse crosses off DP-2's right edge.
 
-### 5. The switch key
-
-<kbd>Meta</kbd>+<kbd>D</kbd> jumps between the desktop and the Mac (`keystroke(Super+d) = switchToNextScreen` in the layout files). On the MX Keys that is the Show Desktop key on the F-row, pressed without <kbd>Fn</kbd>; [Solaar](/utilities/solaar/) keeps the F-row on its printed functions, or the key would send F5 instead.
-
-Plasma uses <kbd>Meta</kbd>+<kbd>D</kbd> for Peek at Desktop, so that binding is removed first (kglobalaccel runs inside KWin; editing `kglobalshortcutsrc` alone doesn't stick):
-
-```bash
-python3 -c 'import dbus; g=dbus.Interface(dbus.SessionBus().get_object("org.kde.kglobalaccel","/kglobalaccel"),"org.kde.KGlobalAccel"); g.setForeignShortcutKeys(["kwin","Show Desktop","KWin","Peek at Desktop"], dbus.Array([],signature="(ai)"))'
-```
-
-Deskflow registers the key through the desktop portal's global shortcuts when the server starts. It works while the pointer is on the desktop (KDE fires it) and while it is on the Mac (Deskflow sees the key itself).
-
-:::why[only in lg mode a toggle]
-`switchToNextScreen` steps through every connected computer in name order. In lg mode the VM is not in Deskflow's layout, so the key toggles desktop ↔ Mac; in hdmi mode it steps desktop → Mac → VM → desktop.
-:::
+### 5. Modifier keys
 
 On the Mac the MX Keys' **alt/cmd** key is Command and **start/opt** is Option, matching the keycaps (`modifierAlt=Super`, `modifierSuper=Alt` under `[computer_Portkey]` in the host's `Deskflow.conf`).
 
-Check: `grep -A2 org.deskflow ~/.config/kglobalshortcutsrc` lists `Meta+D`, and pressing it moves the pointer to the Mac and back.
+Moving between the machines is by screen edge only: off DP-2's right edge to the Mac, back off the Mac's left edge. The OpenDisplay window doesn't take the pointer (`--no-pointer-input`), so the desktop's cursor stays visible over it and the Mac is reached only through the edge.
+
+:::note[Removed: a switch key]
+Until 2026-12-12 <kbd>Meta</kbd>+<kbd>D</kbd> (the MX Keys' Show Desktop key) also jumped to the Mac (`keystroke(Super+d) = switchToNextScreen`). It is gone from the layouts and from KDE's shortcuts, and <kbd>Meta</kbd>+<kbd>D</kbd> is Plasma's Peek at Desktop again.
+:::
 
 ## What doesn't work, or isn't worth it
 
