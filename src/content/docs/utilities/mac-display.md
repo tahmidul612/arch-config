@@ -33,6 +33,25 @@ The receiver advertises every address the host has over mDNS, including a host-s
 
 Check: `nc -vz -G 3 <HOST>.local 9000` on the Mac says "succeeded", and `sudo ufw status | grep -E '9000|9001|24800'` lists the three rules.
 
+## Host name on the LAN only
+
+The Mac's Deskflow client dials `<HOST>.local`. Two mDNS responders on the desktop answered for that name with every address the host has, including the VLAN shim, so the Mac could connect through the gateway instead of directly. Make Avahi the only responder, on the LAN interface:
+
+```bash
+sudo sed -i 's/^#allow-interfaces=.*/allow-interfaces=eth0,wlan0/' /etc/avahi/avahi-daemon.conf
+sudo mkdir -p /etc/systemd/resolved.conf.d
+printf '[Resolve]\nMulticastDNS=resolve\n' | sudo tee /etc/systemd/resolved.conf.d/10-mdns-resolve-only.conf
+sudo systemctl restart systemd-resolved avahi-daemon
+```
+
+:::why[resolve, not off]
+systemd-resolved answered mDNS on every link by default. This host looks `.local` names up through it (`hosts: … resolve …` in `/etc/nsswitch.conf`), so `MulticastDNS=resolve` keeps those lookups working and only stops it answering for the host.
+:::
+
+If Avahi started while resolved was still answering, it lost the name and renamed itself (`Host name conflict, retrying with Ollivanders-2` in `journalctl -u avahi-daemon`); `avahi-set-host-name Ollivanders` takes it back without a restart.
+
+Check: `dns-sd -G v4 <HOST>.local` on the Mac lists only the LAN address, and `ss -tn | grep -E ':24800|:9000 '` on the desktop shows both connections arriving on it.
+
 ## OpenDisplay: the picture
 
 ### 1. The fork
