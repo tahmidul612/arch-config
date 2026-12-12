@@ -31,4 +31,5 @@ This is a work in progress, as I add more documentation about each software
 - [x] Mosh | [https://mosh.org](https://mosh.org)
 - [x] tmux | [https://github.com/tmux/tmux](https://github.com/tmux/tmux)
 - [x] Herdr | [https://herdr.dev](https://herdr.dev)
+- [x] [Solaar](/utilities/solaar/): Logitech MX Keys and MX Anywhere 3 settings
 - [x] [macOS terminal](/utilities/macos-terminal/): kitty, fish and tmux on the MacBook
