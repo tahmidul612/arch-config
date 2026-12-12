@@ -15,9 +15,7 @@ Nothing here contains secrets. Where a file needs a user, host or path from your
 | `guest/idle-shutdown.ps1` | guest `C:\Tools\idle-shutdown\` | scheduled task `IdleShutdown`, see windows-guest.md | Default |
 | `vm-audio-acl.service` | `~/.config/systemd/user/` | `systemctl --user enable --now vm-audio-acl` | Default |
 | `win11-audio-sink.service` | `~/.config/systemd/user/` | `systemctl --user enable --now win11-audio-sink` | Default (needed for host recording) |
-| `deskflow/Deskflow.host.conf`, `deskflow/deskflow-server.conf` | `~/.config/Deskflow/` | fill in `<HOST>`, `<USER>` | Default |
-| `deskflow/Deskflow.guest.conf` | guest `C:\ProgramData\Deskflow\Deskflow.conf` | copy with the guest agent | Default |
-| `deskflow/make-certs.sh` | writes `./host/` and `./guest/` TLS files | run once, copy the results | Default |
+| `../deskflow/` | see [its README](../deskflow/README.md) | host server, Mac and VM clients, layouts per display mode | Default (moved there 2026-12-12) |
 | `ds4-host-prep.sh` | `/etc/udev/rules.d/70-raw-gadget.rules`, loads `dummy_hcd` + `raw_gadget` | `sudo ./ds4-host-prep.sh` | Default |
 | `ds4-modules-setup.sh` | `/etc/modules-load.d/ds4-gadget.conf` | `./ds4-modules-setup.sh` (asks for sudo) | Default |
 | `ds4-vm.py`, `ds4gadget.py`, `ds4_report_desc.bin` | `~/.local/lib/ds4-vm/` (needs `python-evdev`, `python-libvirt`) | copy; `python3 ds4gadget.py [--log FILE] [--no-pad] [-v]` by hand | Default |
@@ -49,7 +47,6 @@ These files were first written and run on the machine during setup. The repo cop
 - `qga` (or its `--vm` flag), `ds4-vm.py` and `xbox-vm-attach` read the domain name from `VM`.
 - `display-layout.ps1`, `client.ini` and the OBS profile were changed on 2026-11-21 for the 1080p guest (lgonly defaults, FSR, 1920x1080 canvas) and installed in the guest, `~/.config/looking-glass/` and the running OBS.
 - `ds4-vm.py` was changed after it ran: it uses `python-libvirt` instead of spawning `virsh` (idle CPU went from about 1.2% of a core to under 0.1%), and `ds4gadget.py` closes the pad's device when it is unplugged. Both copies were installed and the attach/detach checked on 2026-11-21.
-- `deskflow/` holds templates of the configs the setup produced; `make-certs.sh` repeats the certificate commands that were run by hand.
 - `xml/win11.xml` has no UUID, MAC or VNC password, and placeholders for the disk, ISO and runtime directory.
 - `looking-glass/vm-display` and `vm-rec` find the KWin script and `obsws.py` relative to their own (symlink-resolved) location instead of a backup folder. `vm-display` runs guest commands through `qga` (from `PATH`, else `~/.local/bin`) and reads `VM`. `client.ini` has since been changed: FSR 1 on, `lgmp:shmDevice` instead of `app:shmFile`, comment for the 1080p guest.
 - `monitor-input/lg-input` reads `VM`, and its stand-down marker is described generically.

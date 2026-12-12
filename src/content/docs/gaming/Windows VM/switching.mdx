@@ -165,7 +165,7 @@ Not exercised: this direction has not been done since recording moved to the hos
 
 ## Deskflow
 
-Follows the display mode by itself: `vm-display lg` stops the host server, `vm-display hdmi` starts it. At login, `~/.config/autostart/vm-display-deskflow.desktop` runs `vm-display deskflow sync`; Deskflow's own autostart entry, if any, is hidden (`Hidden=true`). By hand: `vm-display deskflow on|off|sync`. See [Input](/gaming/windows-vm/input/#start-and-stop).
+Runs in both modes (the Mac uses it too) and follows the display mode by itself: `vm-display hdmi` adds the VM to the layout, off DP-2's left edge, and `vm-display lg` takes it out, restarting the server when the layout changes. At login, `~/.config/autostart/vm-display-deskflow.desktop` runs `vm-display deskflow sync`, which puts the layout for the stored mode in place and starts the server; Deskflow's own autostart entry, if any, is hidden (`Hidden=true`). By hand: `vm-display deskflow on|off|sync`. See [Input](/gaming/windows-vm/input/#start-and-stop).
 
 ## Controller
 

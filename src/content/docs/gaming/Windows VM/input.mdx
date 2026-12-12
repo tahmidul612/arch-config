@@ -8,20 +8,20 @@ Two separate things: the host's keyboard and mouse reaching Windows (Deskflow), 
 
 ## Deskflow: keyboard and mouse
 
-[Deskflow](https://github.com/deskflow/deskflow) shares the host's keyboard, mouse and clipboard with the VM, as if the VM's screen sat next to the host monitor. The host is the server and the VM the client, over libvirt's NAT on TCP 24800. Both sides use pinned TLS certificates, so neither shows a trust prompt.
+[Deskflow](https://github.com/deskflow/deskflow) shares the host's keyboard, mouse and clipboard with the VM, as if the VM's screen sat next to the host monitor. The host is the server and the VM a client, over libvirt's NAT on TCP 24800. The same server also drives the MacBook, off the other edge ([Mac as a display](/utilities/mac-display/#deskflow-keyboard-and-mouse)). Both sides use pinned TLS certificates, so neither shows a trust prompt.
 
 It was picked after comparing the open-source options (2026-11-21): Deskflow 1.27 (active, GPL-2.0, official Windows MSI and an Arch package), Lan Mouse 0.11 (younger, weak clipboard; the fallback if Deskflow misbehaves on Wayland, never tried), Input Leap (archived) and Barrier (dead, X11 only).
 
-Status: **working** with the monitor on the iGPU's HDMI port. Confirmed in real use (2026-11-21): mouse crossing, keyboard and clipboard. It is only needed in [hdmi mode](/gaming/windows-vm/display/#lg-on-hdmi): in lg mode the Looking Glass client passes keyboard and mouse, so `vm-display` runs the host server only in hdmi mode ([Start and stop](#start-and-stop)). Deskflow switched by `vm-display` has not been used in a real hdmi-mode session yet.
+Status: **working** with the monitor on the iGPU's HDMI port. Confirmed in real use (2026-11-21): mouse crossing, keyboard and clipboard. The VM needs it only in [hdmi mode](/gaming/windows-vm/display/#lg-on-hdmi): in lg mode the Looking Glass client passes keyboard and mouse, so `vm-display` leaves the VM out of Deskflow's layout in lg mode and keeps the server running for the Mac ([Start and stop](#start-and-stop)). Deskflow switched by `vm-display` has not been used in a real hdmi-mode session yet.
 
 ### 1. Certificates
 
 ```bash
 mkdir -p /tmp/df && cd /tmp/df
-~/path/to/arch-config/tools/win11-vm/deskflow/make-certs.sh
+~/path/to/arch-config/tools/deskflow/make-certs.sh
 ```
 
-[`make-certs.sh`](https://github.com/tahmidul612/arch-config/blob/main/tools/win11-vm/deskflow/make-certs.sh) makes one self-signed identity per side (CN=Deskflow, 10 years) and writes each side's trust file with the other side's fingerprint as `v2:sha256:<hex>`. CachyOS has no `/etc/ssl/openssl.cnf`; without the minimal `-config` the script passes, `openssl req` fails, and with errors hidden you end up pinning the hash of an empty file.
+[`make-certs.sh`](https://github.com/tahmidul612/arch-config/blob/main/tools/deskflow/make-certs.sh) makes one self-signed identity per side (CN=Deskflow, 10 years) and writes each side's trust file with the other side's fingerprint as `v2:sha256:<hex>`. CachyOS has no `/etc/ssl/openssl.cnf`; without the minimal `-config` the script passes, `openssl req` fails, and with errors hidden you end up pinning the hash of an empty file.
 
 ### 2. Host (server)
 
@@ -33,12 +33,13 @@ mkdir -p /tmp/df && cd /tmp/df
 sudo pacman -S deskflow
 mkdir -p ~/.config/Deskflow/tls
 cp /tmp/df/host/* ~/.config/Deskflow/tls/ && chmod 600 ~/.config/Deskflow/tls/*
-cp tools/win11-vm/deskflow/Deskflow.host.conf ~/.config/Deskflow/Deskflow.conf
-cp tools/win11-vm/deskflow/deskflow-server.conf ~/.config/Deskflow/
-# replace <HOST> (output of `hostname`) and <USER> in both files
+mac=Portkey   # the Mac's Deskflow computer name
+mkdir -p ~/.config/Deskflow/layouts
+sed "s/<HOST>/$(hostname)/g; s/<MAC>/$mac/g; s#<USER>#$USER#g" tools/deskflow/Deskflow.host.conf > ~/.config/Deskflow/Deskflow.conf
+for m in hdmi lg; do sed "s/<HOST>/$(hostname)/g; s/<MAC>/$mac/g" tools/deskflow/layout-$m.conf > ~/.config/Deskflow/layouts/$m.conf; done
 ```
 
-Deskflow 1.27 needs every computer declared as `[computer_<name>] name=<name>` in `Deskflow.conf`. A `section: screens` in the server config is ignored, and the links then fail with "unknown computer name". `deskflow-server.conf` only holds the links: the VM is off the **left** edge of the host monitor.
+Deskflow 1.27 needs every computer declared as `[computer_<name>] name=<name>` in `Deskflow.conf`. A `section: screens` in the server config is ignored, and the links then fail with "unknown computer name". The layout files only hold the links and the switch key: in hdmi mode the VM is off the **left** edge of DP-2 and the Mac off its right edge; in lg mode only the Mac is linked. `vm-display` copies the layout for the current mode to `~/.config/Deskflow/deskflow-server.conf`, the file `Deskflow.conf` points at.
 
 </TabItem>
 <TabItem label="Firewall">
@@ -52,6 +53,8 @@ sudo ufw status | grep 24800
 #  24800/tcp on virbr0   ALLOW   192.168.122.0/24   # deskflow from win11 VM
 ```
 
+The Mac reaches the same port over the LAN; that rule is on [Mac as a display](/utilities/mac-display/#firewall).
+
 The same pattern is used for [Mosh](/utilities/mosh/).
 
 :::danger[Don't load `/etc/nftables.conf`]
@@ -63,7 +66,7 @@ The same pattern is used for [Mosh](/utilities/mosh/).
 
 ### Start and stop
 
-`vm-display` starts and stops the host server with the display mode: `vm-display hdmi` starts it, `vm-display lg` stops it, and `vm-display deskflow on|off|sync` does it by hand. It starts Deskflow through its desktop entry, because a bare `deskflow` command is refused by the desktop portal ("An app id is required").
+The host server runs in both display modes, for the Mac; only its layout follows the mode. `vm-display hdmi` declares the VM (`[computer_win11]` in `Deskflow.conf`) and copies `layouts/hdmi.conf`, `vm-display lg` removes the VM and copies `layouts/lg.conf`, and a running server is restarted when either changes (about 2 s without input on the Mac). In lg mode the guest's Deskflow service still connects, and the server turns it away as an unknown computer, so the switch key never lands in the VM while Looking Glass has its input. `vm-display deskflow on|off|sync` does it by hand. It starts Deskflow through its desktop entry, because a bare `deskflow` command is refused by the desktop portal ("An app id is required").
 
 At login, [`vm-display-deskflow.desktop`](https://github.com/tahmidul612/arch-config/blob/main/tools/win11-vm/looking-glass/vm-display-deskflow.desktop) runs `vm-display deskflow sync` after 8 s:
 
@@ -72,7 +75,7 @@ sed "s#<USER>#$USER#" tools/win11-vm/looking-glass/vm-display-deskflow.desktop >
 vm-display deskflow on && ss -ltn | grep 24800        # listening on 0.0.0.0:24800
 ```
 
-If Deskflow's own entry is in `~/.config/autostart/` (its GUI adds one when you tick "start at login"), add `Hidden=true` to it so it doesn't start the server in lg mode.
+If Deskflow's own entry is in `~/.config/autostart/` (its GUI adds one when you tick "start at login"), add `Hidden=true` to it, so the server starts only after `vm-display` has put the right layout in place.
 
 Without `vm-display` (no Looking Glass), start it with `kioclient exec /usr/share/applications/org.deskflow.deskflow.desktop` and leave its autostart entry visible. KDE may ask you to allow input capture the first time the cursor crosses over.
 
@@ -91,7 +94,7 @@ Get-Service Deskflow     # Running, Automatic
 
 Then put the settings and certificates in `C:\ProgramData\Deskflow\`:
 
-1. [`Deskflow.guest.conf`](https://github.com/tahmidul612/arch-config/blob/main/tools/win11-vm/deskflow/Deskflow.guest.conf) as `C:\ProgramData\Deskflow\Deskflow.conf`. It points the client at `192.168.122.1` and tells the service (`[daemon] configFile`) to read this file.
+1. [`Deskflow.guest.conf`](https://github.com/tahmidul612/arch-config/blob/main/tools/deskflow/Deskflow.guest.conf) as `C:\ProgramData\Deskflow\Deskflow.conf`. It points the client at `192.168.122.1` and tells the service (`[daemon] configFile`) to read this file.
 2. `guest/deskflow.pem` and `guest/trusted-servers` from step 1 into `C:\ProgramData\Deskflow\tls\`. Write them without a BOM (`[IO.File]::WriteAllText` with `UTF8Encoding($false)`), then lock the folder:
 
     ```powershell
@@ -212,9 +215,9 @@ sudo systemctl daemon-reload
 
 | File | Installed to | Purpose |
 | --- | --- | --- |
-| `tools/win11-vm/deskflow/Deskflow.host.conf`, `deskflow-server.conf` | `~/.config/Deskflow/` | Host server settings and layout |
-| `tools/win11-vm/deskflow/Deskflow.guest.conf` | guest `C:\ProgramData\Deskflow\Deskflow.conf` | Guest client settings |
-| `tools/win11-vm/deskflow/make-certs.sh` | writes `host/` and `guest/` TLS files | Pinned certificates |
+| `tools/deskflow/Deskflow.host.conf`, `layout-hdmi.conf`, `layout-lg.conf` | `~/.config/Deskflow/`, `~/.config/Deskflow/layouts/` | Host server settings and the layout per display mode |
+| `tools/deskflow/Deskflow.guest.conf` | guest `C:\ProgramData\Deskflow\Deskflow.conf` | Guest client settings |
+| `tools/deskflow/make-certs.sh` | writes `host/` and `guest/` TLS files | Pinned certificates |
 | `tools/win11-vm/ds4-host-prep.sh` | `/etc/udev/rules.d/70-raw-gadget.rules` | `/dev/raw-gadget` access, modules now |
 | `tools/win11-vm/ds4-modules-setup.sh` | `/etc/modules-load.d/ds4-gadget.conf` | Modules at boot |
 | `tools/win11-vm/ds4-vm.py`, `ds4gadget.py`, `ds4_report_desc.bin` | `~/.local/lib/ds4-vm/` | Supervisor and the virtual DS4 |
