@@ -3,7 +3,9 @@
 #   free     stop the GPU-hungry containers listed in the config, and restart the
 #            Plasma panel with Qt Quick drawn on the CPU (frees ~450 MiB on NVIDIA)
 #   restore  undo both: panel back on the GPU, start the containers `free` stopped
-# Punktfunk calls it from hooks.json (game.launching / game.exited / host.started).
+#   check    restore if `free` ran over 2 minutes ago and the host lists no running game
+#            (catches a missed game.exited; game-vram-check.timer runs it every 5 minutes)
+# Punktfunk calls free/restore from hooks.json (game.launching / game.exited / host.started).
 #
 # Config: ${XDG_CONFIG_HOME:-~/.config}/game-vram.conf, sourced as bash:
 #   GAME_VRAM_CONTAINERS=(my-llm-server my-tts-api)
@@ -49,5 +51,18 @@ case "${1:-}" in
       while read -r c; do docker start "$c" >/dev/null && log "started $c"; done < "$state"
     fi
     rm -f "$state" ;;
-  *) echo "usage: game-vram free|restore" >&2; exit 2 ;;
+  check)
+    # Nothing to undo unless `free` left its marks.
+    [ -e "$state" ] || [ -e "$plasma_dropin" ] || exit 0
+    # Grace period: a game can take a while to show up after game.launching.
+    [ -n "$(find "$state" -mmin -2 2>/dev/null)" ] && exit 0
+    if games=$(punktfunk-host ctl sessions --json 2>/dev/null); then
+      # "games":[] means no title is running, streamed or launched on this screen.
+      printf '%s' "$games" | grep -q '"games":\[\]' || exit 0
+      log "stale: no game running, restoring"
+    else
+      log "stale: host unreachable, restoring"
+    fi
+    exec "$0" restore ;;
+  *) echo "usage: game-vram free|restore|check" >&2; exit 2 ;;
 esac

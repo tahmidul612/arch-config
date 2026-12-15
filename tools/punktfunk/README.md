@@ -8,6 +8,7 @@ Nothing here contains secrets or machine-specific names: the containers `game-vr
 
 | File | Installs to | Setup | Status |
 | --- | --- | --- | --- |
-| `game-vram` | `~/.local/bin/game-vram` | `install -Dm755 game-vram ~/.local/bin/`; list containers in `~/.config/game-vram.conf` as `GAME_VRAM_CONTAINERS=(name ...)`. Usage: `game-vram free`, `game-vram restore` | Default |
+| `game-vram` | `~/.local/bin/game-vram` | `install -Dm755 game-vram ~/.local/bin/`; list containers in `~/.config/game-vram.conf` as `GAME_VRAM_CONTAINERS=(name ...)`. Usage: `game-vram free`, `game-vram restore`, `game-vram check` | Default |
+| `game-vram-check.service`, `game-vram-check.timer` | `~/.config/systemd/user/` | copy both, then `systemctl --user enable --now game-vram-check.timer`. Runs `game-vram check` every 5 minutes, which restores if a game's exit was missed | Default |
 | `hooks.json` | `~/.config/punktfunk/hooks.json` | copy, then load with `PUT /api/v1/hooks` (see the guide) | Default |
 | `pf-perf` | `~/.local/bin/pf-perf` | `install -Dm755 pf-perf ~/.local/bin/`. Usage: `pf-perf [SECONDS]` during a stream, `pf-perf --vram` for VRAM per process | Default |
