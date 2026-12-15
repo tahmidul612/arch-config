@@ -83,6 +83,7 @@ Check: `pgrep sunshine` prints nothing and `punktfunk-host detect-conflicts` exi
 | An OpenGL game (Minecraft) freezes on its first frame in the stream, audio keeps playing | The library launch runs gamescope in HDR; an SDR OpenGL game on NVIDIA stops presenting there | Turn HDR off for that game only: `PUT /api/v1/library/overrides/games/<id>` with `{"hdr":false}` |
 | Same game, Lutris pins a GPU (`gpu: card1`) | Lutris then forces NVIDIA PRIME render offload, meant for laptops with two GPUs | Remove the `gpu:` line from the game's Lutris YAML on a single-GPU machine |
 | Quitting a Lutris game is never detected, the stream stays on the game | A Lutris `postexit_command` that starts a tray app (AntiMicroX) never returns, so Lutris waits on it | Start the tray app detached: `postexit_command: systemd-run --user --collect --quiet /usr/bin/antimicrox --tray` |
+| Apps opened from the Plasma menu draw on the CPU long after gaming (Plex HTPC plays audio over a black screen) | A missed `game.exited` left the panel on `QT_QUICK_BACKEND=software`, and apps launched from the panel inherit it | `game-vram restore`, then restart the app. `game-vram-check.timer` does this within 5 minutes once no game is running |
 
 Find a library id with `punktfunk-host library` (for example `lutris:8`).
 
@@ -102,7 +103,15 @@ install -Dm755 tools/punktfunk/game-vram ~/.local/bin/game-vram
 echo 'GAME_VRAM_CONTAINERS=(<container> <container>)' > ~/.config/game-vram.conf
 cp tools/punktfunk/hooks.json ~/.config/punktfunk/hooks.json
 curl -sk -X PUT -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' --data @tools/punktfunk/hooks.json "$url/api/v1/hooks"
+install -Dm644 tools/punktfunk/game-vram-check.{service,timer} -t ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now game-vram-check.timer
 ```
+
+The timer runs `game-vram check` every 5 minutes. If `free` ran more than 2 minutes ago and `punktfunk-host ctl sessions` lists no running game (or the host is down), it runs `restore`.
+
+:::why[a missed exit]
+Apps launched from the Plasma panel inherit its environment, so a panel stuck on software rendering puts every app opened from the menu on the CPU too. One missed `game.exited` left it that way for six days.
+:::
 
 Check: launch a game from the library, then `journalctl -t game-vram` shows the containers stopped and `plasmashell -> software rendering`. `pf-perf --vram` lists `plasmashell` at a few MiB.
 

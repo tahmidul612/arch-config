@@ -1,0 +1,6 @@
+[Unit]
+Description=Give VRAM back if a game's exit was missed (game-vram check)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/game-vram check
