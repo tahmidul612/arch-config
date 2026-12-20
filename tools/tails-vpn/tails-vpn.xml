@@ -1,0 +1,21 @@
+<!--
+  Isolated libvirt network for the Tails VM. mode='open' makes libvirt add no
+  firewall or NAT rules of its own: tails-vpn-killswitch.service and the
+  wg-tails WireGuard hooks decide where its traffic goes (ProtonVPN or nowhere).
+  No DNS from the host either: DHCP hands out ProtonVPN's resolver, which only
+  answers inside the tunnel.
+-->
+<network xmlns:dnsmasq='http://libvirt.org/schemas/network/dnsmasq/1.0'>
+  <name>tails-vpn</name>
+  <forward mode='open'/>
+  <bridge name='virbr-tails' stp='on' delay='0'/>
+  <dns enable='no'/>
+  <ip address='10.66.0.1' netmask='255.255.255.0'>
+    <dhcp>
+      <range start='10.66.0.10' end='10.66.0.50'/>
+    </dhcp>
+  </ip>
+  <dnsmasq:options>
+    <dnsmasq:option value='dhcp-option=option:dns-server,10.2.0.1'/>
+  </dnsmasq:options>
+</network>

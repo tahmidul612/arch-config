@@ -1,0 +1,23 @@
+[Unit]
+Description=Kill switch: traffic from the tails-vpn libvirt network may only leave through wg-tails
+# Up before libvirt starts the network and before the tunnel, so there is no window
+# where the guest's packets follow the main routing table out to the LAN.
+Before=libvirtd.service virtnetworkd.service wg-quick@wg-tails.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Everything entering from the bridge uses table 66. Table 66 holds the tunnel's
+# default route (added by wg-tails' PostUp) and an unreachable default under it,
+# so with the tunnel down packets are dropped instead of falling through to main.
+ExecStartPre=-/usr/bin/ip rule del priority 100
+ExecStartPre=-/usr/bin/ip -6 rule del priority 100
+ExecStart=/usr/bin/ip rule add priority 100 iif virbr-tails lookup 66
+ExecStart=/usr/bin/ip -6 rule add priority 100 iif virbr-tails lookup 66
+ExecStart=/usr/bin/ip route replace unreachable default metric 4000 table 66
+ExecStart=/usr/bin/ip -6 route replace unreachable default metric 4000 table 66
+# No ExecStop on purpose: stopping the unit must not open the network.
+
+[Install]
+WantedBy=multi-user.target
