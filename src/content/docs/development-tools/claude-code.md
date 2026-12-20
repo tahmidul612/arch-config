@@ -79,6 +79,95 @@ echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' \
   | ~/.claude/hooks/bash-secret-guard.py; echo $?   # no output, exit 0 = allowed
 ```
 
+## Plugin privacy and on-demand hooks
+
+Two third-party design plugins are installed from their own marketplaces: Google Chrome's [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) (`modern-web-guidance@googlechrome`) and [Impeccable](https://github.com/pbakaus/impeccable) (`impeccable@impeccable`). Both send usage telemetry by default, and Impeccable also runs its design detector after every edit in every session. Both are set up to send nothing and to do nothing until a session asks for them.
+
+### Keep them updated
+
+Claude Code only updates a third-party marketplace on its own when its entry in `extraKnownMarketplaces` says so:
+
+```json
+"extraKnownMarketplaces": {
+  "googlechrome": {
+    "source": { "source": "github", "repo": "GoogleChrome/modern-web-guidance" },
+    "autoUpdate": true
+  },
+  "impeccable": {
+    "source": { "source": "github", "repo": "pbakaus/impeccable" },
+    "autoUpdate": true
+  }
+}
+```
+
+:::why[plugin, not a copied skill]
+Install Impeccable as the plugin (`/plugin marketplace add pbakaus/impeccable`). A copy made with `npx skills add` takes the skill's source template, not the built skill, and leaves out the engine, the hooks and four of the five subagents. It also never updates.
+:::
+
+Modern Web Guidance's skill runs its CLI as `npx -y modern-web-guidance@latest`, so the CLI is always current without a pinned install.
+
+### Telemetry
+
+| Plugin | What it sends | Off switch used here |
+| --- | --- | --- |
+| Modern Web Guidance | Install counts, the agent's name, the search queries the agent writes and the guide IDs it fetches (not your prompts) | `{ "telemetry": false }` in `~/.mwgrc`, and `DISABLE_TELEMETRY=1` |
+| Impeccable | Which catalog design direction was shown and picked (it asks once first). A daily update check runs separately | `DO_NOT_TRACK=1`. `IMPECCABLE_OFFLINE=1` also stops the catalog fetch and update check |
+
+The fish variables come from [`telemetry.fish`](https://github.com/tahmidul612/arch-config/blob/main/dotfiles/fish/conf.d/telemetry.fish), installed by `install-fish.sh`. `DISABLE_TELEMETRY` is also set in the `env` block of `~/.claude/settings.json`, so it applies when Claude Code doesn't start from fish. Either check is enough on its own: Modern Web Guidance turns telemetry off when `~/.mwgrc` can't be read.
+
+Check: in a new shell, `echo $DO_NOT_TRACK $DISABLE_TELEMETRY` prints `1 1`, and `cat ~/.mwgrc` shows `"telemetry": false`.
+
+Modern Web Guidance has no hooks. It only runs when its skill is used, so it needs no gate.
+
+### Impeccable hooks only when asked
+
+The plugin registers `SessionStart`, `PostToolUse` (`Edit|Write`) and `Stop` hooks. In every session they add Impeccable's build notes at start, scan each edited UI file and run a deep pass before the agent finishes. Here they run only in a session that has used the skill: after you type `/impeccable ...`, or after an agent loads the skill through the Skill tool.
+
+:::why[a gate instead of editing hooks.json]
+The plugin's `hooks.json` is replaced on every update, and Claude Code can't turn off one plugin's hooks. The engine's own `IMPECCABLE_HOOK_DISABLED` variable is the switch it is built to obey.
+:::
+
+Two parts:
+
+1. `IMPECCABLE_HOOK_DISABLED=1` in the settings `env` turns the plugin's own hooks into no-ops everywhere. The engine checks it before anything else.
+2. [`impeccable-gate.py`](https://github.com/tahmidul612/arch-config/blob/main/tools/claude-code/impeccable-gate.py) in `~/.claude/hooks/` marks a session as active when the skill is used. For an active session it runs the same engine with the variable removed. The mark lives in `$XDG_RUNTIME_DIR/claude-impeccable/`, keyed by session ID, so `/clear`, a new session or a reboot starts with the hooks off again.
+
+Add to `~/.claude/settings.json`, keeping the existing hooks:
+
+```json
+"env": {
+  "IMPECCABLE_HOOK_DISABLED": "1"
+},
+"hooks": {
+  "UserPromptSubmit": [
+    { "hooks": [{ "type": "command", "command": "~/.claude/hooks/impeccable-gate.py activate", "timeout": 30 }] }
+  ],
+  "PreToolUse": [
+    { "matcher": "Skill", "hooks": [{ "type": "command", "command": "~/.claude/hooks/impeccable-gate.py activate", "timeout": 30 }] }
+  ],
+  "PostToolUse": [
+    { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "~/.claude/hooks/impeccable-gate.py run", "timeout": 35 }] }
+  ],
+  "Stop": [
+    { "hooks": [{ "type": "command", "command": "~/.claude/hooks/impeccable-gate.py run", "timeout": 35 }] }
+  ],
+  "SessionEnd": [
+    { "hooks": [{ "type": "command", "command": "~/.claude/hooks/impeccable-gate.py end", "timeout": 10 }] }
+  ]
+}
+```
+
+The gate finds the engine through `plugins/installed_plugins.json`, so it follows plugin updates. With the variable set, the skill's context step reports `MANUAL_DETECTOR_REQUIRED`, and the agent runs one detector scan at the end of an Impeccable task. That's expected.
+
+Check: in a project with an HTML file, edit it in a new session; no `[impeccable@1]` findings appear. Type `/impeccable audit <file>`, edit again, and the findings appear after the edit. Outside a session:
+
+```bash
+echo '{"session_id":"t","hook_event_name":"UserPromptSubmit","prompt":"/impeccable"}' \
+  | ~/.claude/hooks/impeccable-gate.py activate
+ls $XDG_RUNTIME_DIR/claude-impeccable/          # t
+echo '{"session_id":"t","hook_event_name":"SessionEnd"}' | ~/.claude/hooks/impeccable-gate.py end
+```
+
 ## Custom subagents
 
 A subagent's `tools:` frontmatter is an allowlist, and MCP tools must be listed by their full name. The Context7 docs agent, for example, needs the names of the claude.ai connector tools:

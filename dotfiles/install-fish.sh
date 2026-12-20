@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the shared fish setup for this user: Fisher plugins (fzf.fish, sponge, autopair, getopts),
 # key bindings, the starship prompt config, starship/zoxide init, and on plain Arch a port of the
-# CachyOS fish config (eza aliases, !! and !$, bat man pages, ...). Also an `ssh` wrapper that uses
+# CachyOS fish config (eza aliases, !! and !$, bat man pages, ...), telemetry opt-outs. Also an `ssh` wrapper that uses
 # kitten ssh for the hosts in $kitten_ssh_hosts. Works on macOS too (adds Homebrew's PATH).
 #   ./dotfiles/install-fish.sh            install (backs up anything it replaces)
 #   ./dotfiles/install-fish.sh --dry-run  show what would change
@@ -33,6 +33,7 @@ install_file() {  # src dest [mode]
 
 [[ "$(uname)" == Darwin ]] && install_file "$here/fish/conf.d/00-homebrew.fish" "$fish_dir/conf.d/00-homebrew.fish"
 install_file "$here/fish/conf.d/cachyos-compat.fish"            "$fish_dir/conf.d/cachyos-compat.fish"
+install_file "$here/fish/conf.d/telemetry.fish"                 "$fish_dir/conf.d/telemetry.fish"
 install_file "$here/fish/functions/fish_user_key_bindings.fish" "$fish_dir/functions/fish_user_key_bindings.fish"
 install_file "$here/fish/functions/ssh.fish"                    "$fish_dir/functions/ssh.fish"
 install_file "$here/starship/starship.toml"                     "$HOME/.config/starship.toml"
