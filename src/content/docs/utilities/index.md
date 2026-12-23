@@ -34,3 +34,4 @@ This is a work in progress, as I add more documentation about each software
 - [x] [Solaar](/utilities/solaar/): Logitech MX Keys and MX Anywhere 3 settings
 - [x] [Mac as a display](/utilities/mac-display/): the MacBook's screen in a window (OpenDisplay), with the desktop's keyboard and mouse (Deskflow)
 - [x] [macOS terminal](/utilities/macos-terminal/): kitty, fish and tmux on the MacBook
+- [x] [Docker limits](/utilities/docker-limits/): caps on container logs, memory, CPU and processes
