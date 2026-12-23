@@ -24,7 +24,7 @@ Restore one with:
 ```bash
 virsh -c qemu:///system shutdown win11 --mode agent
 virsh -c qemu:///system define win11-before-igpu.xml
-virsh -c qemu:///system start win11
+vm-display start
 ```
 
 The backups must be dumped with `--security-info`, or the restore drops the VNC password.
@@ -87,9 +87,8 @@ Remove the two shortcuts in System Settings > Shortcuts. In the guest: `Unregist
 
 
 ```bash
-systemctl --user disable --now win11-audio-sink vm-audio-acl
-rm ~/.config/systemd/user/{win11-audio-sink,vm-audio-acl}.service
-setfacl -x u:libvirt-qemu "$XDG_RUNTIME_DIR"
+systemctl --user disable --now win11-audio-sink
+rm ~/.config/systemd/user/win11-audio-sink.service
 ```
 
 Then restore `win11-before-pipewire-audio.xml`.

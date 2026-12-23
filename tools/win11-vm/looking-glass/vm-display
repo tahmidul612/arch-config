@@ -27,6 +27,7 @@
 #                      start the VM if needed, wait for Windows' login, then set up the display path and the extras.
 #                      Prints one '@step <id> <run|ok|skip|fail> [detail]' line per step and '@done ok|fail' at the
 #                      end (read by the vm-launch GUI). --dry-run prints the same steps without touching anything.
+#   vm-display start   only start the VM, with the PipeWire access it needs (a plain 'virsh start' fails without it)
 #   vm-display shutdown  stop a recording, then shut Windows down (its LgInput-OnShutdown task hands the LG back)
 # Mode is stored in ~/.local/state/vm-display/mode. Failsafe: a failed switch to hdmi falls back to lg.
 set -uo pipefail
@@ -43,6 +44,16 @@ log(){ echo "$(date +%T) $*" | tee -a "$STATE/vm-display.log" >&2; }
 step(){ [ -n "$LAUNCH" ] && echo "@step $*"; return 0; }
 notify(){ [ -n "$LAUNCH" ] && return 0; notify-send -a "VM display" -i video-display "VM display" "$1" 2>/dev/null || true; }
 vm_running(){ [ "$(virsh -c qemu:///system domstate "$VM" 2>/dev/null)" = "running" ]; }
+# QEMU (libvirt-qemu) needs to enter the runtime dir only to open its PipeWire connection at start. Without the
+# ACL it dies with "Host is down"; with the ACL left on, the dir looks like mode 0710 and 1Password refuses to use
+# it, which breaks its single-instance check. So grant it for the start only.
+vm_start(){
+  local dir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)} rc=0
+  setfacl -m u:libvirt-qemu:x "$dir" 2>/dev/null || true
+  virsh -c qemu:///system start "$VM" >/dev/null 2>&1 || rc=$?
+  setfacl -x u:libvirt-qemu "$dir" 2>/dev/null || true
+  return $rc
+}
 picture(){ local p; p=$(cat "$STATE/picture" 2>/dev/null); [ "$p" = native ] && echo native || echo fsr; }
 gps(){ "$QGA" --vm "$VM" exec "$@" 2>&1 | tr -d '\r'; }   # PowerShell from stdin, run in the guest (as SYSTEM); status = guest exit code
 
@@ -239,11 +250,8 @@ launch(){
   [ -n "$picset" ] && echo "$pic" > "$STATE/picture"
   local booted='' _
   step vm run
-  # QEMU (libvirt-qemu) reaches PipeWire through an ACL on the runtime dir; any
-  # later chmod of that dir zeroes the ACL mask and QEMU dies with "Host is down".
-  setfacl -m u:libvirt-qemu:x "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" 2>/dev/null || true
   if vm_running; then step vm skip "already running"
-  elif virsh -c qemu:///system start "$VM" >/dev/null 2>&1; then booted=1; step vm ok started
+  elif vm_start; then booted=1; step vm ok started
   else step vm fail "virsh start failed"; echo "@done fail"; return 1; fi
 
   step agent run
@@ -293,6 +301,9 @@ case "${1:-status}" in
   toggle) if [ "$(cat "$STATE/mode" 2>/dev/null)" = hdmi ]; then to_lg; else to_hdmi || exit 1; fi ;;
   client) client_start ;;
   launch) shift; launch "$@" ;;
+  start)  if vm_running; then echo "VM is already running"
+          elif vm_start; then echo "VM started"
+          else echo "virsh start failed; see /var/log/libvirt/qemu/$VM.log" >&2; exit 1; fi ;;
   shutdown) "$VM_REC" stop >/dev/null 2>&1 || true
             if vm_running; then virsh -c qemu:///system shutdown "$VM" >/dev/null && log "shutdown requested"
             else echo "VM is not running" >&2; fi ;;
@@ -302,5 +313,5 @@ case "${1:-status}" in
           echo "client: $(systemctl --user is-active -q lg-client.service && echo running || echo stopped)"
           echo "deskflow: $(deskflow_running && echo running || echo stopped)"
           echo -n "VM:     "; vm_running && guest_layout status 2>&1 | grep -E 'Looking|LG HDR' || echo "not running" ;;
-  *) echo "usage: vm-display lg [fsr|native]|hdmi [--no-switch]|host|toggle|status|client|launch ...|shutdown|deskflow on|off|sync" >&2; exit 2 ;;
+  *) echo "usage: vm-display lg [fsr|native]|hdmi [--no-switch]|host|toggle|status|client|launch ...|start|shutdown|deskflow on|off|sync" >&2; exit 2 ;;
 esac
