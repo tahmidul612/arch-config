@@ -13,7 +13,6 @@ Nothing here contains secrets. Where a file needs a user, host or path from your
 | `xml/win11.xml` | `virsh define` (after filling in placeholders) | see vm-definition.md | Default (reference) |
 | `qga/` (Rust) | `~/.local/bin/qga` | `cargo build --release --manifest-path ../Cargo.toml -p qga`, then `install -Dm755 -t ~/.local/bin ../target/release/qga` (`tools/resmon/install.sh` does both). Usage: `qga exec [timeout] <<'EOF' … EOF`, `qga push <host file> <guest path>`, `qga pull <guest path> <host file>` | Default |
 | `guest/idle-shutdown.ps1` | guest `C:\Tools\idle-shutdown\` | scheduled task `IdleShutdown`, see windows-guest.md | Default |
-| `vm-audio-acl.service` | `~/.config/systemd/user/` | `systemctl --user enable --now vm-audio-acl` | Default |
 | `win11-audio-sink.service` | `~/.config/systemd/user/` | `systemctl --user enable --now win11-audio-sink` | Default (needed for host recording) |
 | `../deskflow/` | see [its README](../deskflow/README.md) | host server, Mac and VM clients, layouts per display mode | Default (moved there 2026-12-12) |
 | `ds4-host-prep.sh` | `/etc/udev/rules.d/70-raw-gadget.rules`, loads `dummy_hcd` + `raw_gadget` | `sudo ./ds4-host-prep.sh` | Default |

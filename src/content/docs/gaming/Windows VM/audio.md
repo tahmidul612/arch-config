@@ -22,13 +22,19 @@ The `<audio type='pipewire'>` element is on [VM definition](/gaming/windows-vm/v
 
 ## 2. Let QEMU reach your PipeWire socket
 
-QEMU runs as `libvirt-qemu`, not as you, and cannot enter `/run/user/<UID>`. [`vm-audio-acl.service`](https://github.com/tahmidul612/arch-config/blob/main/tools/win11-vm/vm-audio-acl.service) gives that user traverse-only (`x`) permission on the runtime directory at each login:
+QEMU runs as `libvirt-qemu`, not as you, and cannot enter `/run/user/<UID>`. It only needs to while it opens its PipeWire connection at startup, so [`vm-display`](https://github.com/tahmidul612/arch-config/blob/main/tools/win11-vm/looking-glass/vm-display) gives that user traverse-only (`x`) permission on the directory, starts the VM, and takes the permission away again. Both `vm-display launch` (what the [launcher](/gaming/windows-vm/launcher/) runs) and `vm-display start` (just the VM) do this:
 
 ```bash
-cp tools/win11-vm/vm-audio-acl.service ~/.config/systemd/user/
-systemctl --user enable --now vm-audio-acl
-getfacl -p "$XDG_RUNTIME_DIR" | grep libvirt-qemu      # user:libvirt-qemu:--x
+vm-display start
 ```
+
+Check: `stat -c %a "$XDG_RUNTIME_DIR"` prints `700` while the VM is running, and the VM has sound.
+
+A plain `virsh start` or virt-manager start fails with [`Host is down`](/gaming/windows-vm/troubleshooting/#the-vm-wont-start-failed-to-connect-to-pipewire-instance-host-is-down).
+
+:::why[only during the start]
+A login service used to leave the permission on. The directory then looks like mode `0710`, and 1Password refuses to use it (`XDG_RUNTIME_DIR file permissions too open`). It put its socket in `/tmp` instead, so its shortcut opened a second 1Password.
+:::
 
 The alternative was `user = "<USER>"` in `/etc/libvirt/qemu.conf`. It was rejected because it applies to every VM and gives a compromised QEMU process your account's access.
 
@@ -69,5 +75,4 @@ In the guest, `Get-PnpDevice -Class AudioEndpoint` shows "Speakers (High Definit
 
 | File | Installed to | Purpose |
 | --- | --- | --- |
-| `tools/win11-vm/vm-audio-acl.service` | `~/.config/systemd/user/` | Traverse ACL on `$XDG_RUNTIME_DIR` for `libvirt-qemu` |
 | `tools/win11-vm/win11-audio-sink.service` | `~/.config/systemd/user/` | Virtual sink `win11_vm`, looped to the default output |

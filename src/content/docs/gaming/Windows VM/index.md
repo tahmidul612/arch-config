@@ -75,7 +75,7 @@ The helper files are in [`tools/win11-vm/`](https://github.com/tahmidul612/arch-
 ## Everyday use
 
 ```bash
-virsh -c qemu:///system start win11
+vm-display start
 vm-display lg            # Looking Glass client full screen on the LG (or: vm-display hdmi)
 # start Remote Play in the VM: ds4-vm.service attaches the virtual DS4 by itself
 vm-rec start             # optional: record; vm-rec stop when done

@@ -159,5 +159,5 @@ A device change applies only after a full stop and start. A reboot from inside W
 ```bash
 virsh -c qemu:///system shutdown win11 --mode agent
 virsh -c qemu:///system domstate win11          # wait for "shut off"
-virsh -c qemu:///system start win11
+vm-display start
 ```

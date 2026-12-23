@@ -31,7 +31,7 @@ Not seen here. The documented fallbacks are the `RKL_TGL_ADL_RPL_GOPv17_igd.rom`
 
 ### The VM won't start: `Failed to connect to PipeWire instance: Host is down`
 
-QEMU can no longer enter `$XDG_RUNTIME_DIR`. Run `getfacl -p "$XDG_RUNTIME_DIR"`: if it shows `user:libvirt-qemu:--x #effective:---` with `mask::---`, something ran `chmod` on the directory after login, and the chmod cleared the ACL mask that [`vm-audio-acl`](/gaming/windows-vm/audio/#2-let-qemu-reach-your-pipewire-socket) set. Run `setfacl -m u:libvirt-qemu:x "$XDG_RUNTIME_DIR"` to set it again (the mask returns to `--x`). `vm-display` now sets the ACL again before each `virsh start`, so launching from its window fixes this on its own.
+QEMU cannot enter `$XDG_RUNTIME_DIR`. This is expected after a plain `virsh start` or a start from virt-manager: start the VM with `vm-display start` or the launcher, which [grant access during the start](/gaming/windows-vm/audio/#2-let-qemu-reach-your-pipewire-socket).
 
 ### The VNC password disappeared
 
@@ -71,7 +71,7 @@ A `guest-file-write` with too large a chunk hung the agent and leaked the handle
 
 ### No sound from the VM
 
-- `getfacl -p "$XDG_RUNTIME_DIR" | grep libvirt-qemu` must show `--x`; otherwise `systemctl --user start vm-audio-acl` and fully restart the VM.
+- If PipeWire was restarted while the VM was running, QEMU may have lost its connection. Shut the VM down fully and run `vm-display start`.
 - `pactl list sink-inputs short` should list QEMU's `win11` stream. If it is on a sink you don't hear, move it ([Audio](/gaming/windows-vm/audio/#3-the-win11_vm-sink)).
 
 ### The Looking Glass IDD won't install: `SetupCopyOEMInfW: 0xe0000242`
