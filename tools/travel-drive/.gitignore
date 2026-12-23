@@ -1,0 +1,11 @@
+config.env
+private-words.txt
+downloads/
+ventoy/out/
+ventoy/test/
+guide/StartHere.html
+guide/shots/
+vms/live/
+vms/out/
+vms/t/
+vms/tarm/

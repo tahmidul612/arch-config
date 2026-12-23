@@ -1,0 +1,4 @@
+#!/bin/bash
+# Update everything. Signing keys go first, so it still works after months unused.
+set -e; k=$(pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null || true)
+sudo pacman -Sy --needed --noconfirm $k; sudo pacman -Su "$@"; sudo pacman -Scc --noconfirm >/dev/null; sudo fstrim / || true; echo 'Updated. Restart the VM.'

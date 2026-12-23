@@ -13,6 +13,8 @@ Bulk storage on Ollivanders is five hard drives: four data disks merged into one
 - [Nightly SnapRAID run](/storage/snapraid-maintenance/): the 4 AM script, disk health checks, and the runbook for a sync that stopped.
 - [n8n email report](/storage/n8n-report/): the workflow that turns each run's log into an email.
 
+Separate from the pool: a [travel drive](/storage/travel-drive/), one external SSD with an encrypted volume for the Mac, a boot menu and [work VMs](/storage/travel-drive-vms/).
+
 Files: [`tools/snapraid/`](https://github.com/tahmidul612/arch-config/blob/main/tools/snapraid/README.md).
 
 ## Layout

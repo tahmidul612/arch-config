@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>{{vault}} travel drive: start here</title>
+<!-- Fonts: Inter (c) The Inter Project Authors; JetBrains Mono (c) The JetBrains Mono Project Authors. SIL Open Font License 1.1, https://openfontlicense.org. Icons: Lucide, ISC License. -->
+<script>try{const r=document.documentElement,t=localStorage.getItem('drive-theme'),s=localStorage.getItem('drive-size');if(t&&t!=='auto')r.dataset.theme=t;if(s)r.dataset.size=s}catch{}</script>
+<style>{{css}}</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the guide</a>
+<div id="live" class="vh" role="status"></div>
+<div class="shell">
+<aside class="side" aria-label="Guide menu and display settings">
+<strong>{{vault}}</strong>
+<nav aria-label="Guide sections"><ul>
+<li><a href="#mac">Use it on this Mac</a></li>
+<li><a href="#borrowed">Use a borrowed computer</a></li>
+<li><a href="#start">Start a PC from the drive</a></li>
+<li><a href="#check">Check or rescue a PC</a></li>
+<li><a href="#install">Install a system</a></li>
+<li><a href="#care">Look after the drive</a></li>
+<li><a href="#trouble">Fix a problem</a></li>
+<li><a href="#pending">Not ready yet</a></li>
+</ul></nav>
+<div class="prefs">
+<fieldset><legend>Size</legend><div class="seg"><label><input type="radio" name="size" value="s"><span>Small</span></label><label><input type="radio" name="size" value="m"><span>Medium</span></label><label><input type="radio" name="size" value="l"><span>Large</span></label></div></fieldset>
+<fieldset><legend>Colours</legend><div class="seg"><label><input type="radio" name="theme" value="auto"><span>Auto</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label></div></fieldset>
+</div>
+</aside>
+<main id="content" tabindex="-1">
+<header class="mast"><div class="orb o1"></div><div class="orb o2"></div><div class="in">
+<h1>{{vault}} travel drive</h1>
+<p class="lede">Locked storage for films and projects, plus tools to start, check or reinstall a PC.</p>
+<div class="map">
+<fieldset><legend>What are you plugging it into?</legend><div class="seg">
+<label><input type="radio" name="where" value="mac" checked><span>{{icon:laptop}}This Mac</span></label>
+<label><input type="radio" name="where" value="other"><span>{{icon:laptop}}Another Mac</span></label>
+<label><input type="radio" name="where" value="win"><span>{{icon:monitor}}Windows PC</span></label>
+<label><input type="radio" name="where" value="boot"><span>{{icon:monitor-cog}}Starting a PC</span></label>
+</div></fieldset>
+<div class="bar">
+<div class="part p-s"><b>{{icon:hard-drive}}Shared</b><small>120 GB<br><span id="s-state">Opens without a password</span></small></div>
+<div class="part p-p"><b><span id="p-open">{{icon:lock-open}}</span><span id="p-lock" hidden>{{icon:lock}}</span>{{vault}}</b><small>880 GB, encrypted<br><span id="p-state">Unlocks by itself</span></small></div>
+</div>
+<div class="say"><p id="map-say" aria-live="polite">Both spaces open.</p><a class="btn go" id="map-go" href="#mac"><span>Use it on this Mac</span>{{icon:arrow-right}}</a></div>
+</div>
+</div></header>
+
+<section id="mac" tabindex="-1"><div class="in">
+<h2>Use it on this Mac</h2>
+<p>Plug the drive in and wait for <b>{{vault}}</b> to appear in Finder. It unlocks by itself, because this Mac remembers the password.</p>
+<h3>Watch and download with Plex</h3>
+<ol><li>Connect the drive <b>before</b> you open Plex.</li><li>Download as usual. Files go to <code>{{vault}}/Media/Plex Downloads</code>.</li><li>Delete downloads inside Plex, not in Finder, so its list stays correct.</li></ol>
+<div class="note">{{icon:info}}<p>If Plex was open before the drive was connected, quit Plex and open it again.</p></div>
+<h3>Work on projects</h3>
+<p>Your projects are in <code>{{vault}}/Projects</code>, with their full Git history and any uncommitted work.</p>
+<ul><li><b>The copy doesn’t update itself.</b> Pull before you start, push when you stop.</li><li>Install dependencies again first. Folders like <code>node_modules</code> were left out.</li></ul>
+{{cmd:Open the projects folder in Terminal|cd /Volumes/{{vault}}/Projects}}
+<h3>Unplug it safely</h3>
+<p>Quit Plex, then eject the drive in Finder. If macOS asks, choose <b>Eject All</b>.</p>
+</div></section>
+
+<section id="borrowed" tabindex="-1"><div class="in">
+<h2>Use a borrowed computer</h2>
+<table><thead><tr><th scope="col">Computer</th><th scope="col">Shared</th><th scope="col">{{vault}}</th></tr></thead><tbody>
+<tr><th scope="row">Another Mac</th><td>Opens, read and write</td><td>Opens with your password</td></tr>
+<tr><th scope="row">Windows PC</th><td>Opens, read and write</td><td>Can’t be opened</td></tr></tbody></table>
+<ul><li>On another Mac, leave <b>Remember this password in my keychain</b> unticked.</li><li>Only unlock {{vault}} on a computer you trust. It can read everything inside.</li><li>Eject the drive before you leave.</li></ul>
+<div class="note warn">{{icon:triangle-alert}}<div><p><b>If a computer offers to format or initialise the drive, choose Cancel.</b></p><p>The drive isn’t broken. The computer just can’t read one part of it, and formatting would erase it.</p></div></div>
+<p>Anyone holding the drive can read <b>Shared</b>. Keep private files in {{vault}}.</p>
+<h3>Open the private work desktop</h3>
+<p>It’s a separate Linux computer in a window, with a browser, a terminal and photo and video apps. Its disk is encrypted, and it only reaches the internet through ProtonVPN.</p>
+<table><thead><tr><th scope="col">Computer</th><th scope="col">Install from Installers</th><th scope="col">Open from VMs</th></tr></thead><tbody>
+<tr><th scope="row">M1 or newer Mac</th><td>UTM (Apple Silicon Mac)</td><td>apple-silicon, <b>Work VM.utm</b></td></tr>
+<tr><th scope="row">Windows PC</th><td>VirtualBox (Windows)</td><td>windows-pc, <b>Work VM.vbox</b></td></tr>
+<tr><th scope="row">Intel Mac</th><td>VirtualBox (Intel Mac)</td><td>windows-pc, <b>Work VM.vbox</b></td></tr></tbody></table>
+<ol><li>Ask the owner before you install the app.</li><li>Double-click the VM, then press Start.</li><li>Type the VM’s password to unlock its disk.</li><li>When you finish, choose <b>Shut Down</b> inside the VM.</li><li>Eject the drive.</li></ol>
+<h3>Set up each work desktop once</h3>
+<p>The two VMs are separate, so do this in each one, at home and with internet.</p>
+<ol><li>Start the VM and unlock it with the starter password, <code>setup</code>.</li><li>Choose a new password when it asks. Save it in your password manager first, because nobody can reset it.</li><li>Sign in to Proton in the browser that opens.</li><li>Under WireGuard configuration, choose Linux, pick a server and download the file. The VM does the rest.</li></ol>
+<ul><li><b>Update it now and then.</b> Run <code>work-update</code> in the VM’s terminal.</li><li><b>Change the VPN server</b> with <code>work-setup vpn</code>, or the password with <code>work-setup password</code>.</li><li><b>Move work with git.</b> The VM can’t see {{vault}}, the computer’s files or its clipboard.</li></ul>
+<div class="note warn">{{icon:triangle-alert}}<div><p><b>Only use it on a computer you trust.</b></p><p>The VM keeps your files and traffic private, but the computer can still see its screen and your typing.</p></div></div>
+</div></section>
+
+<section id="start" tabindex="-1"><div class="in">
+<h2>Start a PC from the drive</h2>
+<p>The PC runs a system from the drive instead of its own. Nothing on the PC changes until you choose to install or edit something.</p>
+<p>It works on Intel and AMD computers, but <b>not on M1 or newer Macs</b>.</p>
+<h3>Before you restart a Windows PC</h3>
+<p>Windows may ask for its BitLocker recovery key after this. Make sure the owner has it first, from <code>aka.ms/myrecoverykey</code> or by running this command:</p>
+{{cmd:In Terminal, opened as administrator, on the Windows PC|manage-bde -protectors -get C:}}
+<h3>Open the PC’s boot menu</h3>
+<p>Plug the drive in, restart the PC, and press its boot menu key straight away.</p>
+<div class="pick"><div><label for="brand">Who made the PC?</label><select id="brand"><option value="dell">Dell</option><option value="hp">HP</option><option value="lenovo">Lenovo</option><option value="asusl">ASUS laptop</option><option value="asusd">ASUS desktop board</option><option value="acer">Acer</option><option value="msi">MSI</option><option value="giga">Gigabyte</option><option value="asrock">ASRock</option><option value="surface">Microsoft Surface</option><option value="imac">Mac with Intel processor</option><option value="other">Something else</option></select></div><div><span class="lab">Boot menu key</span><div class="key" id="bk" aria-live="polite"></div></div><p id="bt" aria-live="polite"></p></div>
+<p>These are the usual keys, but models vary. In the list that opens, pick the entry with <b>Samsung</b>, <b>PSSD P7</b> or <b>USB</b> in its name.</p>
+<p><b>Missed it?</b> In Windows, hold <kbd>Shift</kbd>, choose <b>Restart</b>, then <b>Use a device</b>.</p>
+<h3>Approve the drive once, if a blue screen appears</h3>
+<p>PCs with Secure Boot on show <b>Verification failed</b> the first time. Move with the arrow keys and press <kbd>Enter</kbd> to choose. These are the real screens.</p>
+<div class="demo split" id="sb-demo"><div class="screen">{{img:sec0|Real screenshot of the blue screen: Verification failed, Security Violation, with an OK button.}}</div>
+<div class="panel"><ol class="steps"><li><button aria-current="step">Press Enter on “OK”.</button></li><li><button>Press any key within 10 seconds.</button></li><li><button>Choose “Enroll key from disk”.</button></li><li><button>Choose VTOYEFI, not SHARED.</button></li><li><button>Choose the ENROLL_THIS_KEY file.</button></li><li><button>Choose “Continue”.</button></li><li><button>Choose “Yes”.</button></li><li><button>Choose “Reboot”.</button></li><li><button>Open the boot menu again. Done.</button></li></ol>
+<div class="keys"><button class="btn prev" type="button" disabled>{{icon:arrow-left}}Back</button><button class="btn go next" type="button">Next step{{icon:arrow-right}}</button></div><p class="vh sr" role="status"></p></div></div>
+<p>Missed the 10 seconds? Restart and it asks again.</p>
+<h3>Choose what to start</h3>
+<p>Practise here with the buttons, or click the picture and use your keyboard.</p>
+<div class="demo kb" id="menu-demo" tabindex="0" role="group" aria-label="Practice version of the boot menu. Arrow keys, Enter and Escape work here."><div class="screen">{{img:m0|Real screenshot of the {{vault}} boot menu with three entries: Install CachyOS Linux, Diagnose and rescue a PC, and Test the memory.}}</div>
+<div class="panel"><p class="cap" aria-live="polite">The menu opens on the first entry. The panel at the bottom says what it does.</p>
+<div class="keys"><button class="btn" data-k="up" type="button" aria-label="Up arrow">↑</button><button class="btn" data-k="down" type="button" aria-label="Down arrow">↓</button><button class="btn" data-k="enter" type="button">Enter</button><button class="btn" data-k="esc" type="button">Esc</button><button class="btn" data-k="f1" type="button">F1</button><button class="btn" data-k="f5" type="button">F5</button><button class="btn push" data-k="again" type="button">{{icon:rotate-ccw}}Start over</button><button class="btn go play" type="button">{{icon:play|pl}}{{icon:pause|pa}}<span>Show me</span></button></div></div></div>
+<p>When you’re done, shut the PC down and unplug the drive.</p>
+</div></section>
+
+<section id="check" tabindex="-1"><div class="in">
+<h2>Check or rescue a PC</h2>
+<h3>Test the memory</h3>
+<p>Choose <b>Test the memory</b> for random crashes, freezes and blue screens.</p>
+<ul><li><b>No errors after a full pass:</b> probably fine. This can take an hour or more.</li><li><b>Any errors at all:</b> test one memory stick at a time to find the bad one.</li></ul>
+<p>Press <kbd>Esc</kbd> to stop and restart.</p>
+<h3>Look at the disks and hardware</h3>
+<p>Choose <b>Diagnose and rescue a PC</b> and wait for the <code>[root@sysrescue ~]#</code> prompt. Then type any of these commands.</p>
+{{cmd:List every disk with its size and model|lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL}}
+<figure class="shot term"><img src="{{src:r7}}" width="900" height="506" alt="SystemRescue text screen showing its welcome message and the list of disks printed by the command above."><figcaption>That command on a test PC. The first column has the names to use next.</figcaption></figure>
+{{cmd:Ask a disk for its health. Replace the highlighted name|smartctl -a /dev/<mark>sda</mark>}}
+<p>Look for <b>PASSED</b>. Anything else means copy the files off now. An NVMe disk has a name like <code>nvme0n1</code> instead of <code>sda</code>.</p>
+{{cmd:Show processor, memory, graphics and network|inxi -Fz}}
+{{cmd:Show temperatures|sensors}}
+{{cmd:Show recent hardware errors|dmesg --level=err,warn | tail -50}}
+{{cmd:Connect to Wi-Fi|nmtui}}
+<h3>Use a desktop instead</h3>
+{{cmd:Open the SystemRescue desktop|startx}}
+<p>For disk health in a window, press <kbd>Alt</kbd>+<kbd>F2</kbd>, type <code>gsmartcontrol</code> and press <kbd>Enter</kbd>. Double-click a disk to see its details.</p>
+<figure class="shot"><img src="{{src:r9}}" width="1600" height="900" alt="SystemRescue desktop with the GSmartControl window open, showing two drives."><figcaption>GSmartControl on the SystemRescue desktop.</figcaption></figure>
+<h3>Copy files off a PC that won’t start</h3>
+<ol><li>Connect a <b>second</b> USB drive. Saving to this one hasn’t been tested.</li><li>Open the desktop with <code>startx</code>, then open the file manager.</li><li>Open the PC’s disk, and copy what you need to the second drive.</li></ol>
+<p>A disk locked with BitLocker stays locked without its recovery key.</p>
+</div></section>
+
+<section id="install" tabindex="-1"><div class="in">
+<h2>Install a system</h2>
+<div class="note warn">{{icon:triangle-alert}}<div><p><b>Installing erases the disk you choose, and this drive will be in the list.</b></p><p>Never choose <b>Samsung PSSD P7</b>, about 1 TB or 931 GiB, with partitions called Shared and VTOYEFI. If you can’t tell the disks apart, stop.</p></div></div>
+<h3>CachyOS Linux</h3>
+<ol><li>Copy anything worth keeping off the PC.</li><li>Turn <b>Secure Boot</b> off in the PC’s firmware settings.</li><li>Start the PC from the drive and choose <b>Install CachyOS Linux</b>.</li><li>Leave <b>CachyOS</b> selected on the black screen. It continues by itself.</li><li>Connect to the internet from the network icon at the bottom right.</li><li>Choose <b>Launch installer</b>. At the disk step, check the name and size twice.</li><li>When it finishes, shut down, unplug the drive and turn the PC on.</li></ol>
+<figure class="shot"><img src="{{src:c8}}" width="1600" height="900" alt="CachyOS desktop with its welcome window. The Launch installer button is near the bottom."><figcaption>CachyOS running from the drive. You can try it here before installing anything.</figcaption></figure>
+<h3>Windows 11</h3>
+<p>Windows isn’t on the drive yet. It appears in the menu once its image is added. The PC’s owner needs their own licence.</p>
+</div></section>
+
+<section id="care" tabindex="-1"><div class="in">
+<h2>Look after the drive</h2>
+<h3>Update or add a boot image</h3>
+<p>Copy the <code>.iso</code> file into <code>Shared/Boot</code> and it appears in the menu. To replace one, keep the exact file name so its title and icon stay.</p>
+<table><thead><tr><th scope="col">File in Shared/Boot</th><th scope="col">Shown in the menu as</th></tr></thead><tbody><tr><td><code>Install/1-Windows11.iso</code></td><td>Install Windows 11 (not added yet)</td></tr><tr><td><code>Install/2-CachyOS.iso</code></td><td>Install CachyOS Linux</td></tr><tr><td><code>Diagnose/3-SystemRescue.iso</code></td><td>Diagnose and rescue a PC</td></tr><tr><td><code>Diagnose/4-Memtest86.iso</code></td><td>Test the memory</td></tr></tbody></table>
+<h3>Leave these alone</h3>
+<ul><li><b>VTOYEFI</b>, the small volume that sometimes appears. The PC starts from it.</li><li>The <code>ventoy</code> folder on Shared. It holds the menu’s look and settings.</li><li>The partitions themselves. Don’t resize, move or merge them.</li></ul>
+<h3>Password and backups</h3>
+<ul><li>Nobody can open {{vault}} without its password. Keep it in a password manager.</li><li>This drive isn’t a backup. Keep another copy of anything you’d miss.</li><li>If the drive is lost, {{vault}} stays locked. Files on Shared don’t.</li></ul>
+</div></section>
+
+<section id="trouble" tabindex="-1"><div class="in">
+<h2>Fix a problem</h2>
+<details><summary>{{icon:chevron-right}}The PC ignores the drive and starts normally</summary><div><p>Use a USB port on the PC itself, not a hub. Then tap the boot menu key from the moment the PC turns on.</p><p>Still not listed? Allow starting from USB in the PC’s firmware settings.</p></div></details>
+<details><summary>{{icon:chevron-right}}The screen stays black or looks scrambled</summary><div><p>If the {{vault}} menu itself is blank, wait 20 seconds, then restart.</p><p>If a system goes blank after you choose it, start it again and pick the option with <b>basic display drivers</b> (SystemRescue) or <b>Legacy Hardware</b> (CachyOS).</p></div></details>
+<details><summary>{{icon:chevron-right}}A system refuses to start with Secure Boot on</summary><div><p>Turn Secure Boot off in the PC’s firmware settings, then back on afterwards. On a Windows PC, have the BitLocker recovery key ready first.</p></div></details>
+<details><summary>{{icon:chevron-right}}Windows asks for a recovery key after I used the drive</summary><div><p>BitLocker noticed the startup change. Enter the key from <code>aka.ms/myrecoverykey</code>, and turn Secure Boot back on if you turned it off.</p></div></details>
+<details><summary>{{icon:chevron-right}}The work desktop has no internet</summary><div><p>It blocks everything until the VPN connects. Wait a minute, then pick another server with <code>work-setup vpn</code>.</p></div></details>
+<details><summary>{{icon:chevron-right}}The work desktop won’t start on a Windows PC</summary><div><p>Virtualisation may be off in the PC’s firmware settings, where it’s called VT-x, AMD-V or SVM. Ask the owner before you change it.</p></div></details>
+<details><summary>{{icon:chevron-right}}VirtualBox asks what to delete</summary><div><p>When you remove the VM from its list, choose <b>Remove only</b>. The other choice deletes the VM from the drive.</p></div></details>
+<details><summary>{{icon:chevron-right}}{{vault}} doesn’t appear on a Mac</summary><div><p>In Disk Utility, select <b>{{vault}}</b> on the left and choose <b>Mount</b>.</p></div></details>
+<details><summary>{{icon:chevron-right}}Plex can’t download or play</summary><div><p>Check that {{vault}} is open in Finder, then quit and reopen Plex. Downloads only play while the drive is connected.</p></div></details>
+</div></section>
+
+<section id="pending" tabindex="-1"><div class="in">
+<h2>Not ready yet</h2>
+<p>These parts are planned but don’t work yet:</p>
+<ul><li><b>Windows 11</b> in the boot menu.</li><li><b>Get another system:</b> downloading more installers from the boot menu.</li><li><b>Projects on Windows:</b> an encrypted copy that Windows can open.</li></ul>
+<div class="note">{{icon:info}}<p>Everything in the boot menu was tested on virtual PCs only. Try the drive on one real PC before you rely on it.</p></div>
+<div class="note">{{icon:info}}<p>The Mac work desktop was tested in UTM on an M-series Mac. The Windows one hasn’t been opened in VirtualBox yet, so try it before you travel.</p></div>
+</div></section>
+<footer><div class="in">This page works offline and sends nothing anywhere. Your size and colour choices are saved only in this browser.</div></footer>
+</main></div>
+{{templates}}
+<script>{{js}}</script>
+</body></html>
