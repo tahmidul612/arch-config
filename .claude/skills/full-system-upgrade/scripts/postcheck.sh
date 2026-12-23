@@ -126,6 +126,24 @@ for b in /usr/bin/pacman /usr/bin/paru /usr/bin/systemctl /usr/bin/ssh /usr/bin/
 done
 echo "    [ok] core binaries resolve their libraries"
 
+# --- Rollback snapshot -------------------------------------------------------
+# upgrade.sh leaves the number next to the baseline. grub-btrfs.cfg is readable
+# without root, so this needs no extra auth.
+snap_file="${BASE:+$(dirname "$BASE")/rollback-snapshot}"
+echo "  --- rollback snapshot ---"
+if [ -n "$snap_file" ] && [ -s "$snap_file" ]; then
+  snap=$(<"$snap_file")
+  if [ ! -r /boot/grub/grub-btrfs.cfg ]; then
+    echo "    snapshot $snap taken; no readable grub-btrfs menu to check it against"
+  elif grep -q "\.snapshots/$snap/snapshot" /boot/grub/grub-btrfs.cfg; then
+    echo "    [ok] snapshot $snap is in the GRUB snapshot menu"
+  else
+    echo "    [NOT IN BOOT MENU] snapshot $snap - see triage.md section 12 before rebooting"
+  fi
+else
+  echo "    none recorded for this run - do not tell the user they can roll back"
+fi
+
 # --- Orphans -----------------------------------------------------------------
 echo "  --- orphaned packages (pacman -Qdtq) ---"
 orph=$(pacman -Qdtq 2>/dev/null)

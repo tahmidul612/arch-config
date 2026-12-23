@@ -19,6 +19,7 @@ tier. Tiers drive the fix policy in SKILL.md:
 9. AUR build failures
 10. Interrupted or partial upgrades
 11. Python / Perl ecosystem breakage
+12. Rollback snapshots
 
 ---
 
@@ -268,3 +269,38 @@ pip install --user --force-reinstall <pkg>    # for pip-installed modules
 
 `(20/26) Checking for old perl modules...` running is normal; it only matters if
 it *reports* modules needing rebuild.
+
+---
+
+## 12. Rollback snapshots
+
+snap-pac snapshots every transaction with snapper's `number` cleanup, which keeps
+the newest `NUMBER_LIMIT` (50 by default). Each AUR package adds a pre and a post
+snapshot, so on 2026-12-23 an upgrade with 23 of them deleted its own pre-upgrade
+snapshot within the hour. `scripts/snapshot.sh` therefore takes a separate one with
+no cleanup algorithm. Its number is in `<workdir>/rollback-snapshot`.
+
+**`SNAPSHOT_FAILED` / `paru_exit=90`** - paru never ran and nothing was upgraded.
+Read the error above it in the pane. Starting without a rollback point is the
+user's call.
+
+**`[NOT IN BOOT MENU]`** - the snapshot can still exist; grub-btrfs lists only the
+newest `GRUB_BTRFS_LIMIT` (50 when unset). Confirm it is on disk:
+```bash
+sudo test -d /.snapshots/<N>/snapshot && echo present
+```
+
+**Fix (ASK - edits `/etc` and the boot menu):** set `GRUB_BTRFS_LIMIT="100"` in
+`/etc/default/grub-btrfs/config`, then `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
+
+**Older rollback snapshots (ASK - deletes a way back).** They are never cleaned up,
+and each one pins the disk space of the packages it replaced. Once the user has
+rebooted and is happy with the new system, offer to delete the ones in
+`<workdir>/older-rollback-snapshots`, never the current one:
+```bash
+sudo snapper -c root delete <N>
+```
+
+**No snapshot left?** Previous versions are usually still in
+`/var/cache/pacman/pkg`; downgrade only what broke with `sudo pacman -U`. Do not
+run `paccache` or `pacman -Sc` until the new system has proven itself.

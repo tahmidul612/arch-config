@@ -54,6 +54,13 @@ something needs you, with these exit codes:
 | 11 | `RUNNING` | Still working; just call `watch` again |
 | 12 | `GONE` | Session died — inspect `<workdir>/upgrade.raw.log` |
 
+**Rollback snapshot.** After sudo succeeds and before `paru` runs, `start` takes a
+snapper snapshot that automatic cleanup never deletes. The pane shows
+`SNAPSHOT_TAKEN <N>`, and the number is saved to `<workdir>/rollback-snapshot`.
+`paru_exit=90` means the snapshot failed and nothing was upgraded (triage.md §12).
+`SNAPSHOT_SKIPPED` means this machine has no snapper config: tell the user there
+is no rollback point.
+
 Call `watch` in a loop until it returns 0. Don't substitute your own `sleep`-based
 polling; the script exists precisely because that approach failed in practice.
 
@@ -71,7 +78,7 @@ installed comes to you:
 - `PGP_KEY_IMPORT`, `PACKAGE_REPLACEMENT`, `PROVIDER_CHOICE` — trust and
   package-set decisions. Summarise what's being asked and get the user's call.
 - `SUDO_PASSWORD` — needs a human. Tell the user to run
-  `tmux attach -t sysupgrade`, authenticate, then detach with `Ctrl-b d`.
+  `tmux -L sysupgrade attach`, authenticate, then detach with `Ctrl-b d`.
 - `STUCK_PROMPT` — a pattern didn't take. Read the pane and drive it manually
   with `answer`.
 
@@ -108,6 +115,10 @@ your report, explicitly.
 It also determines whether a reboot is genuinely required: on a kernel upgrade
 Arch removes the running kernel's modules tree, so anything not already loaded
 can no longer load. That's a concrete consequence, not a ritual — state it that way.
+
+It also checks that the rollback snapshot is still in the GRUB menu. Only tell the
+user they can roll back from the boot menu if it says `[ok]`; snap-pac's own
+snapshots from the same run may already have been cleaned up.
 
 Then check whatever this machine specifically depends on. `references/known-quirks.md`
 lists them (Howdy's `cv2`/`dlib` imports, `hid-xpadneo` DKMS, the razer user
@@ -149,6 +160,7 @@ grouped — their purpose is to show you checked, not to fill space.
 Upgrade completed — paru exited N. <count> repo packages + <count> AUR packages.
 
 **Reboot required/not required** — <the concrete reason>
+**Rollback** — snapshot <N>, <in the GRUB menu / not in the menu / none taken>
 
 ## Needs your attention
 - **<finding>:** what it means, what it affects, the fix (and its tier).
