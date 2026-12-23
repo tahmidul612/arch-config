@@ -25,28 +25,32 @@ CMD=${1:-}; WORKDIR=${2:-}
 [ -z "$CMD" ] || [ -z "$WORKDIR" ] && { echo "usage: upgrade.sh <start|watch|answer|status|stop> <workdir> [...]"; exit 2; }
 mkdir -p "$WORKDIR"
 SESSION="sysupgrade"
+SCRIPTS=$(cd "$(dirname "$0")" && pwd)
+# A private server with no config. On the user's own server, tmux-resurrect restores
+# saved sessions at startup and can replace this session's pane mid-upgrade.
+tm() { tmux -L "$SESSION" -f /dev/null "$@"; }
 RAWLOG="$WORKDIR/upgrade.raw.log"
 DIFFLOG="$WORKDIR/reviewed-diffs.log"
 
 # paru/less emit heavy ANSI + carriage returns; strip both before pattern matching
 # so prompts are matched on their plain text.
 clean() { sed 's/\r/\n/g' | sed -E 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/\x1b\][^\x07]*\x07//g'; }
-pane()  { tmux capture-pane -p -t "$SESSION" 2>/dev/null | clean; }
+pane()  { tm capture-pane -p -t "$SESSION" 2>/dev/null | clean; }
 lastline() { pane | grep -v '^[[:space:]]*$' | tail -1 | sed 's/[[:space:]]*$//'; }
 
 case "$CMD" in
 
 start)
   shift 2
-  tmux kill-session -t "$SESSION" 2>/dev/null
+  tm kill-session -t "$SESSION" 2>/dev/null
   : > "$RAWLOG"; : > "$DIFFLOG"
   # A wide pane keeps package lists and diffs from wrapping, which makes both
   # prompt matching and later log analysis far more reliable.
-  tmux new-session -d -s "$SESSION" -x 240 -y 50 /bin/bash
-  tmux set-option -t "$SESSION" remain-on-exit on >/dev/null 2>&1
+  tm new-session -d -s "$SESSION" -x 240 -y 50 /bin/bash
+  tm set-option -t "$SESSION" remain-on-exit on >/dev/null 2>&1
   # pipe-pane keeps a full transcript even if tmux upgrades itself mid-run, which
   # can break `capture-pane` (new client binary vs old server protocol).
-  tmux pipe-pane -o -t "$SESSION" "cat >> $RAWLOG"
+  tm pipe-pane -o -t "$SESSION" "cat >> $RAWLOG"
   sleep 1
   # Prime sudo first so the auth prompt (password, or Howdy face-unlock) happens
   # at a predictable moment instead of surfacing 20 minutes into an AUR build.
@@ -54,18 +58,20 @@ start)
   # sending paru separately after a fixed sleep typed it into a still-waiting
   # password prompt. `until` re-prompts on a failed attempt (watch escalates each
   # prompt as SUDO_PASSWORD) rather than running paru without auth.
+  # The rollback snapshot goes between the two: after auth, before any change. If
+  # it fails, paru never runs and the sentinel carries its exit code (90).
   # The sentinel is built with printf's %s so the *echoed command line* never
   # contains a literal "UPGRADE_DONE_<digit>". Matching on the digit is what
   # distinguishes real completion from the command echo.
-  tmux send-keys -t "$SESSION" "until sudo -v; do :; done; paru -Syu $* ; printf 'UPGRADE_DONE_%s\\n' \"\$?\"" Enter
+  tm send-keys -t "$SESSION" "until sudo -v; do :; done; bash '$SCRIPTS/snapshot.sh' '$WORKDIR' && paru -Syu $* ; printf 'UPGRADE_DONE_%s\\n' \"\$?\"" Enter
   echo "STARTED session=$SESSION workdir=$WORKDIR"
   ;;
 
 answer)
   KEYS=${3:?keys required}
-  if [ "$KEYS" = "__ENTER__" ]; then tmux send-keys -t "$SESSION" Enter
-  elif [ "$KEYS" = "__Q__" ];  then tmux send-keys -t "$SESSION" q
-  else tmux send-keys -t "$SESSION" "$KEYS" Enter; fi
+  if [ "$KEYS" = "__ENTER__" ]; then tm send-keys -t "$SESSION" Enter
+  elif [ "$KEYS" = "__Q__" ];  then tm send-keys -t "$SESSION" q
+  else tm send-keys -t "$SESSION" "$KEYS" Enter; fi
   echo "SENT $KEYS"
   ;;
 
@@ -74,7 +80,7 @@ status)
   ;;
 
 stop)
-  tmux kill-session -t "$SESSION" 2>/dev/null && echo "STOPPED" || echo "NOT RUNNING"
+  tm kill-session -t "$SESSION" 2>/dev/null && echo "STOPPED" || echo "NOT RUNNING"
   ;;
 
 watch)
@@ -82,7 +88,7 @@ watch)
   deadline=$(( $(date +%s) + MAX ))
   last_sig=""; repeat=0
   while :; do
-    tmux has-session -t "$SESSION" 2>/dev/null || { echo "GONE session disappeared"; exit 12; }
+    tm has-session -t "$SESSION" 2>/dev/null || { echo "GONE session disappeared"; exit 12; }
 
     p=$(pane)
     # Completion: match the digit, never the echoed printf format string.

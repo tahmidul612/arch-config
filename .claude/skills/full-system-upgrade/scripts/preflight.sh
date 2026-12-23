@@ -54,6 +54,24 @@ else
   ok "no stale pacman db lock"
 fi
 
+# --- Rollback snapshot -------------------------------------------------------
+# upgrade.sh takes a snapshot that cleanup never deletes, but grub-btrfs only
+# lists the newest N, and each AUR package adds two. Below ~100 the rollback
+# point can drop off the boot menu during a single upgrade.
+if [ -f /etc/snapper/configs/root ]; then
+  ok "snapper root config present - a rollback snapshot will be taken"
+  if [ -f /etc/default/grub-btrfs/config ]; then
+    limit=$(sed -nE 's/^GRUB_BTRFS_LIMIT="?([0-9]+)"?.*/\1/p' /etc/default/grub-btrfs/config | tail -1)
+    if [ "${limit:-50}" -lt 100 ]; then
+      warn "GRUB lists only the newest ${limit:-50} snapshots - the rollback point can drop off the menu (see references/triage.md section 12)"
+    else
+      ok "GRUB lists up to ${limit} snapshots"
+    fi
+  fi
+else
+  warn "no snapper root config - this upgrade will have no rollback snapshot"
+fi
+
 # --- Keyring -----------------------------------------------------------------
 # An expired/stale keyring is the classic cause of "signature is unknown trust"
 # failures partway through a large download.
