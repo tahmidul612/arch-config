@@ -21,6 +21,7 @@ Astro Starlight source for a public Arch Linux / CachyOS setup guide, plus the s
 | --- | --- |
 | Game streaming: Punktfunk host, low fps, VRAM, pairing a device | `src/content/docs/gaming/punktfunk.md` ("Tune a game to 60 fps"; tools in `tools/punktfunk/`) |
 | SnapRAID: sync stopped ("NOT fully synced"), disk SMART checks, the n8n report email | `src/content/docs/storage/snapraid-maintenance.md` ("A sync that didn't finish"), `storage/n8n-report.md`; tools in `tools/snapraid/` |
+| Travel drive: Ventoy boot menu, encrypted APFS volume, work VMs, the `StartHere.html` guide | `src/content/docs/storage/travel-drive.md`, `storage/travel-drive-vms.md`; tools in `tools/travel-drive/` |
 
 ## Docs Conventions
 

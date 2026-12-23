@@ -1,0 +1,22 @@
+#!/bin/bash
+# First start: set a password, then add ProtonVPN. Later: work-setup password, or work-setup vpn to change server.
+A(){ sudo /usr/local/bin/work-admin "$@"; local r=$?; stty sane 2>/dev/null; return $r; } # sudo can leave the terminal in raw mode
+b=$'\e[1m'; n=$'\e[0m'
+say(){ fold -s -w 62 <<<"$*"; } # the setup window is 64 wide
+password(){ echo "${b}Choose a password${n}"; say "It unlocks this VM's disk and is your login here. Nobody can reset it, so save it first."; echo; until A password; do echo; read -rp 'Press Enter to try again.' _ || exit 1; done; echo; }
+vpn(){ echo "${b}Add ProtonVPN${n}"; say "1. Sign in to Proton in the browser that opens."
+  say "2. Under WireGuard configuration, choose Linux, pick a server, and download the file."
+  say "This window does the rest. Until then, web access is open for 15 minutes without the VPN."; echo
+  A open || return 1; stamp=$(mktemp); (firefox --width 1000 --height 820 https://account.protonvpn.com/downloads >/dev/null 2>&1 &)
+  echo 'Waiting for the file in Downloads...'; f=; end=$((SECONDS+870))
+  while [ $SECONDS -lt $end ]; do sleep 2; f=$(find ~/Downloads -maxdepth 1 -name '*.conf' -newer "$stamp" -size +0 -print -quit 2>/dev/null); [ -n "$f" ] && sleep 1 && break; done
+  rm -f "$stamp"; [ -n "$f" ] || { A lock; say 'No file arrived, so web access is closed again.'; return 1; }
+  A vpn "$f" || { A lock; return 1; }
+  echo 'Connecting...'; for _ in {1..20}; do ping -qc1 -W1 "$(awk '/^nameserver/{print $2}' /etc/resolv.conf)" >/dev/null 2>&1; A check && { echo "${b}ProtonVPN is connected.${n}"; say "It connects by itself from now on, and nothing leaves without it."; return 0; }; sleep 1; done
+  echo 'The server did not answer. Try another server.'; return 1; }
+case ${1:-first} in
+password) password;; vpn) until vpn; do read -rp 'Press Enter to try again, or close this window.' _ || exit 1; done;;
+first) [ -e /etc/work/ready ] && { echo 'Already set up. Use: work-setup password, or work-setup vpn'; exit; }
+  clear; echo "${b}Welcome to your work VM${n}"; echo; [ -e /etc/work/password-set ] || password
+  until vpn; do read -rp 'Press Enter to try again, or close this window.' _ || exit 1; done; A finish; echo; read -rp 'All done. Press Enter to close.' _ || true;;
+esac

@@ -1,0 +1,48 @@
+#!/bin/bash
+# Root half of work-setup. Usage: work-admin password | open | lock | vpn FILE | check | finish
+set -euo pipefail; umask 077; export PATH=/usr/bin
+S=/etc/work; mkdir -p $S /etc/killswitch.d /run/killswitch.d
+dns(){ printf '# written by work-admin\nnameserver %s\n' "$1" > /etc/resolv.conf; chmod 644 /etc/resolv.conf; }
+lock(){ rm -f /run/killswitch.d/*.nft; nft -f /etc/nftables.conf; dns "$(cat $S/dns 2>/dev/null || echo 127.0.0.1)"; }
+case ${1:-} in
+password)
+  dev=$(cryptsetup status root | awk '$1=="device:"{print $2}'); [ -b "$dev" ]
+  if printf setup | cryptsetup open --test-passphrase --key-file - "$dev" 2>/dev/null; then old=setup; else read -rsp 'Current password: ' old; echo; fi
+  while :; do read -rsp 'New password (12 characters or more): ' a; echo; read -rsp 'Same again: ' b; echo
+    [ "$a" = "$b" ] || { echo 'They differ. Try again.'; continue; }
+    [ ${#a} -ge 12 ] || { echo 'Too short.'; continue; }
+    [[ $a =~ ^[[:print:]]+$ ]] && LC_ALL=C grep -qE '^[ -~]+$' <<<"$a" || { echo 'Use plain keyboard characters: the unlock screen knows nothing else.'; continue; }
+    break; done
+  echo 'Changing it...'
+  cryptsetup luksChangeKey --batch-mode --pbkdf-memory 524288 --key-file <(printf %s "$old") "$dev" <(printf %s "$a")
+  printf %s "$a" | cryptsetup open --test-passphrase --key-file - "$dev"
+  if printf setup | cryptsetup open --test-passphrase --key-file - "$dev" 2>/dev/null; then echo 'PROBLEM: the starter password still works.'; exit 1; fi
+  printf 'work:%s\n' "$a" | chpasswd; touch $S/password-set; echo 'Password changed.';;
+open) # 15 minutes of ordinary web access, to fetch the VPN file. Closes by itself, and at every restart.
+  [ -e $S/password-set ] || { echo 'Set the password first.'; exit 1; }
+  systemctl stop wg-quick@proton 2>/dev/null || true
+  echo 'tcp dport { 53, 443 } accept; udp dport 53 accept' > /run/killswitch.d/setup.nft; nft -f /etc/nftables.conf
+  d=$(nmcli -g IP4.DNS device show); d=$(grep -m1 -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' <<<"$d" || true); dns "${d:-9.9.9.9}"
+  systemctl stop work-relock.timer 2>/dev/null || true
+  systemd-run -q --collect --unit=work-relock --on-active=15min /usr/local/bin/work-admin lock;;
+lock) lock;;
+vpn)
+  [ -e $S/password-set ] || { echo 'Set the password first.'; exit 1; }
+  f=$(realpath -- "${2:?}"); [[ $f = /home/work/* && -f $f && $(stat -c %s "$f") -lt 8192 ]] || { echo 'Not a VPN file.'; exit 1; }
+  # Copy only known fields: a WireGuard file can also carry commands, which must never run as root.
+  get(){ sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*([^[:space:]#].*)$/\1/Ip" "$f" | head -1 | tr -d '\r ' ; }
+  key=$(get PrivateKey); pub=$(get PublicKey); psk=$(get PresharedKey); ep=$(get Endpoint)
+  ip4(){ grep -m1 -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$' <<<"${1//,/$'\n'}"; }
+  addr=$(ip4 "$(get Address)") && d=$(ip4 "$(get DNS)") || { echo 'The file has no IPv4 address or DNS server.'; exit 1; }
+  k='^[A-Za-z0-9+/]{43}=$'; [[ $key =~ $k && $pub =~ $k && ( -z $psk || $psk =~ $k ) ]] || { echo 'The keys in the file look wrong.'; exit 1; }
+  [[ $ep =~ ^([0-9]{1,3}(\.[0-9]{1,3}){3}):([0-9]{1,5})$ ]] || { echo 'The server address must be an IPv4 address and port.'; exit 1; }
+  h=${BASH_REMATCH[1]}; p=${BASH_REMATCH[3]}
+  { echo "[Interface]"; echo "PrivateKey = $key"; echo "Address = $addr"; echo "MTU = 1380"; echo; echo "[Peer]"; echo "PublicKey = $pub"; [ -z "$psk" ] || echo "PresharedKey = $psk"
+    echo "AllowedIPs = 0.0.0.0/0"; echo "Endpoint = $ep"; echo "PersistentKeepalive = 25"; } > /etc/wireguard/proton.conf
+  echo "ip daddr $h udp dport $p accept" > /etc/killswitch.d/endpoint.nft; echo "${d%/*}" > $S/dns
+  systemctl stop work-relock.timer 2>/dev/null || true; lock
+  systemctl enable -q wg-quick@proton; systemctl restart wg-quick@proton; shred -u -- "$f";;
+check) t=$(wg show proton latest-handshakes 2>/dev/null | cut -f2); [ -n "$t" ] && [ $(( $(date +%s) - t )) -lt 180 ];;
+finish) [ -e $S/password-set ] && [ -e /etc/wireguard/proton.conf ]; touch $S/ready; chmod 755 $S; rm -f /etc/sudoers.d/work-setup;;
+*) echo 'Usage: work-admin password | open | lock | vpn FILE | check | finish'; exit 2;;
+esac
