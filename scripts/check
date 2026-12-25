@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Every check to pass before a merge. GitHub runs none, so add new ones here or to .pre-commit-config.yaml.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+pre-commit run --all-files
+pre-commit run --all-files --hook-stage pre-push
+
+(cd tools && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked -p resmon)
+
+if [ ! node_modules/.package-lock.json -nt package-lock.json ]; then
+  npm ci
+fi
+# --ignore-scripts skips prebuild, which rewrites the tracked Fish page from its upstream README.
+npm run build --ignore-scripts

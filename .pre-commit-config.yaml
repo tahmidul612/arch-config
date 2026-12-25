@@ -1,0 +1,49 @@
+# Install once per clone: pre-commit install
+# scripts/check runs every hook here. Add new checks here or there, not in GitHub Actions.
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-ast
+      - id: check-merge-conflict
+      - id: check-added-large-files
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+      - id: gitleaks
+        name: gitleaks (commits not on main)
+        entry: gitleaks git --redact --verbose --log-opts=origin/main..HEAD
+        stages: [pre-push]
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+
+  - repo: local
+    hooks:
+      - id: shellcheck
+        name: shellcheck
+        language: system
+        entry: uvx --from shellcheck-py==0.12.0.1 shellcheck --severity=warning
+        types: [shell]
+        # The snapraid config files are sourced, not run. The rest have warnings on main:
+        # drop a file from the list once it is clean.
+        exclude: |
+          (?x)^(
+            \.claude/skills/full-system-upgrade/scripts/(postcheck|upgrade)\.sh|
+            tools/snapraid/aio/(default-run|force-sync)\.sh|
+            tools/snapraid/simple/simple\.sh|
+            tools/snapraid/simple/snapraid-sync-simple\.sh|
+            tools/win11-vm/host-setup\.sh|
+            tools/win11-vm/looking-glass/vm-display
+          )$

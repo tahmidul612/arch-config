@@ -11,6 +11,7 @@ Astro Starlight source for a public Arch Linux / CachyOS setup guide, plus the s
 | Task | Command |
 | --- | --- |
 | Preview with reload | `npm run dev` (<http://localhost:4321>) |
+| Everything, before a merge | `scripts/check` |
 | Check the site | `npm run build` (fails on any broken internal link or anchor) |
 | Shell scripts | `uvx --from shellcheck-py shellcheck path/to/script.sh` |
 | Python scripts | `python -I -m py_compile path/to/script.py` |
@@ -57,5 +58,6 @@ Astro Starlight source for a public Arch Linux / CachyOS setup guide, plus the s
 ## Git
 
 - Conventional commits: `type(scope): summary`, e.g. `docs(gaming): ...`, `feat(resmon): ...`.
+- Before merging, run `scripts/check` on the branch, up to date with `main`. Put new checks there or in `.pre-commit-config.yaml`, not in GitHub Actions. `pre-commit install` runs the quick ones on commit and push.
 - Stage explicit paths; other sessions may share the working tree.
 - AI commits MUST end with the agent's `Co-Authored-By:` attribution line (and session link if one is provided).
