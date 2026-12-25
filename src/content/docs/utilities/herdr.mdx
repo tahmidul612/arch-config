@@ -112,6 +112,38 @@ Adding a machine copies `hc` there and starts a core on it, which owns that mach
 
 Before using remote panes, check how they interact with `tmux-ssh-attach.fish`: that snippet starts tmux in any interactive shell with `SSH_CONNECTION` set. If remote Herdr shells have it, they would land in tmux `main`, and agents there would show no status. Check with `env | grep SSH_` in a remote pane, and if it is set, make the snippet skip shells where `HC_TERMINAL_ID` is set.
 
+## The same setup on a Mac
+
+[`tools/herdr-sync`](https://github.com/tahmidul612/arch-config/tree/main/tools/herdr-sync) copies my Herdr setup from this computer to the MacBook a few seconds after each change. It is one way: change things here, not on the Mac. A plain folder sync would break both sides, because the folder also holds window state, space IDs and files each app writes for itself, and because keys and paths differ on macOS.
+
+| Part | What the Mac gets |
+| --- | --- |
+| Mods I made or cloned | the same files, after `herdr-app check` passes on the Mac; a mod that fails is left as it was |
+| Mods linked from a git clone | a symlink into the Mac's own clone |
+| Layouts, themes, `programs.json`, own icon folders | the same, with the theme picked in the app written into the layout |
+| The shown layout | followed when it changes here |
+| `keys.json` | only bindings that differ from Herdr's Linux defaults, with <kbd>Ctrl</kbd> as <kbd>Cmd</kbd> and <kbd>Alt</kbd> as <kbd>Cmd</kbd>+<kbd>Option</kbd>; a key the Mac already uses is kept and reported |
+| `settings.json` | merged; zoom and settings only the Mac has stay |
+| Saved spaces (`space-launcher`) | spaces on this computer open on it as a remote machine |
+
+Block sizes, hidden blocks, space colors and shipped mods stay separate on each machine. A default key removed here is not removed on the Mac.
+
+:::why[no Syncthing]
+Syncthing would copy the files as they are, and the Mac needs some of them translated.
+:::
+
+Install it as the [README](https://github.com/tahmidul612/arch-config/blob/main/tools/herdr-sync/README.md) describes: copy four files, fill in `config.json`, then preview and start it.
+
+```bash
+herdr-sync diff                                     # what would change on the Mac
+systemctl --user enable --now herdr-sync.service
+journalctl --user -u herdr-sync -n 20               # what it changed, skipped or is waiting for
+```
+
+If the Mac is asleep, the service tries again every five minutes.
+
+Check: `herdr-sync push --force` prints `<MAC> already matches`.
+
 ## Window title for time tracking
 
 Herdr's window title is always `Herdr`, so a time tracker that reads window titles (such as [ActivityWatch](https://activitywatch.net)) can't tell local work from work on a remote machine. The `machine-title` mod sets the OS window title to `<machine>: <space>`, for example `<VPS>: handbook` for a space on a remote machine and `local: handbook` for one on this computer. `<machine>` is the name from `hc machine ls`, not the SSH host name, so name the machine something the tracker's rules can match. The title holds only the machine and space name: no terminal titles, folders or commands.
