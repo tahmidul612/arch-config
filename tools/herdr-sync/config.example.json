@@ -1,0 +1,9 @@
+{
+  "host": "<MAC>",
+  "pc_name": "<PC>",
+  "mac_name": "<MAC>",
+  "links": { "~/.local/share/claude-plugins": "~/Developer/claude-plugins" },
+  "keys": {},
+  "skip_settings": ["zoom", "core", "wsl", "option_as_alt"],
+  "skip_mods": []
+}

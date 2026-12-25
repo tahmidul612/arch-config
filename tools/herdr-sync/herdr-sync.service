@@ -1,0 +1,14 @@
+# ~/.config/systemd/user/: keep the Mac's Herdr setup in step with this computer's.
+#   systemctl --user enable --now herdr-sync.service
+[Unit]
+Description=Sync the Herdr setup to the Mac
+
+[Service]
+ExecStart=%h/.local/bin/herdr-sync watch
+Restart=on-failure
+RestartSec=30
+Nice=10
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+"""Push this Linux computer's Herdr app setup to a Mac, adapted for macOS. One way: this computer wins.
+
+  herdr-sync push [--force]   sync now (--force: even if nothing changed here)
+  herdr-sync diff             show what a push would change on the Mac; changes nothing
+  herdr-sync watch            sync a few seconds after each change (what herdr-sync.service runs)
+
+Settings: ~/.config/herdr-sync/config.json. The same file runs on the Mac (sent over SSH, nothing is
+installed there), so it has to work with macOS's own Python 3.9.
+"""
+import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
+
+HOME = Path.home()
+APP = HOME / ".config/herdr-app"
+CONF = HOME / ".config/herdr-sync"
+STATE = HOME / ".local/state/herdr-sync"
+GENERATED = re.compile(r"(\.d\.ts|^jsconfig\.json|\.error|~|\.swp|^\.DS_Store|^\.gitignore|^\.git)$")
+SHIPPED_LAYOUTS = {"main", "terminals", "win98"}
+# Folders the app writes itself. Any other top-level folder is the person's (own icons, sounds) and is synced.
+APP_DIRS = {"data", "frame", "icons", "mods", "layouts", "themes", "telemetry", "update-notes-media"}
+POLL, SETTLE, RETRY = 5, 3, 300
+
+
+def read_json(path, default=None):
+    try:
+        text = Path(path).read_text()
+    except FileNotFoundError:
+        return default
+    try:
+        return json.loads(text)
+    except ValueError as e:
+        raise ValueError(f"{path}: {e}")
+
+
+def dump(value):
+    return (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode()
+
+
+def write_atomic(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.herdr-sync")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------- on the Linux computer: collect and translate
+
+def tree(folder):
+    """The person's files in a folder: {relative path: bytes}, without what the app generates."""
+    out = {}
+    for base, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d != "node_modules"]
+        for name in files:
+            if not GENERATED.search(name):
+                path = Path(base) / name
+                out[str(path.relative_to(folder))] = path.read_bytes()
+    return out
+
+
+def mac_key(key):
+    """ctrl-shift-s -> cmd-shift-s, alt-x -> cmd-alt-x. Keys without ctrl or alt stay."""
+    if key.startswith("ctrl-"):
+        return "cmd-" + key[5:]
+    if key.startswith("alt-"):
+        return "cmd-" + key
+    return key
+
+
+def own_keys(cfg):
+    """Bindings that differ from Herdr's Linux defaults: [section, Linux key, Mac key, action]."""
+    defaults = read_json(CONF / "linux-default-keys.json")
+    if defaults is None:
+        raise ValueError(f"{CONF}/linux-default-keys.json is missing")
+    out = []
+    for section, keys in (read_json(APP / "keys.json", {})).items():
+        for key, action in keys.items():
+            if defaults.get(section, {}).get(key) == action:
+                continue
+            target = cfg.get("keys", {}).get(key, mac_key(key))
+            if target:
+                out.append([section, key, target, action])
+    return out
+
+
+def mac_spaces(data, cfg):
+    """Saved spaces: one without a machine means this computer, which is a remote machine on the Mac."""
+    doc = json.loads(data)
+    doc["_help"] = f"Synced from {cfg['pc_name']} by herdr-sync: edit it there. " + doc.get("_help", "")
+    home = lambda p: re.sub(r"^~(?=/|$)", str(HOME), p) if isinstance(p, str) else p
+    for space in doc.get("spaces", []):
+        if space.get("machine") == cfg["mac_name"]:
+            del space["machine"]
+        elif not space.get("machine"):
+            space["machine"] = cfg["pc_name"]
+            space["folder"] = home(space.get("folder", "~"))
+            for tab in space.get("tabs", []):
+                if "folder" in tab:
+                    tab["folder"] = home(tab["folder"])
+    return dump(doc)
+
+
+def collect(cfg):
+    files, links, warnings = {}, {}, []
+    shipped = {k for k in read_json(APP / "installed.json", {}) if not k.startswith("layout:")}
+    for mod in sorted((APP / "mods").iterdir()):
+        name = mod.name
+        if name in shipped or name in cfg.get("skip_mods", []) or name.startswith(".") or not mod.is_dir():
+            continue
+        if mod.is_symlink():
+            target = os.readlink(mod)
+            for src, dst in cfg.get("links", {}).items():
+                src = os.path.expanduser(src)
+                if target.startswith(src + "/"):
+                    links[name] = dst + target[len(src):]
+            if name in links:
+                continue
+        found = tree(mod)
+        if "mod.json" in found:
+            # The synced layout decides where a mod sits, so the Mac must not also dock a copy itself.
+            found["mod.json"] = dump({**json.loads(found["mod.json"]), "place": "none"})
+        if name == "space-launcher" and "spaces.json" in found:
+            found["spaces.json"] = mac_spaces(found["spaces.json"], cfg)
+        for rel, data in found.items():
+            if rel.endswith(".js"):
+                if str(HOME).encode() in data:
+                    warnings.append(f"mods/{name}/{rel} has a path under {HOME}, which the Mac doesn't have")
+                if b"xdg-open" in data and b"macos" not in data:
+                    warnings.append(f"mods/{name}/{rel} calls xdg-open without a macOS branch")
+            files[f"mods/{name}/{rel}"] = data
+
+    for path in sorted((APP / "layouts").glob("*.json")):
+        if path.stem in SHIPPED_LAYOUTS:
+            continue
+        layout = read_json(path)
+        # A theme picked in the app is kept as a click, outside the layout file; carry it along.
+        theme = (read_json(APP / "layouts/.state" / path.name, {}) or {}).get("theme")
+        if theme:
+            layout["theme"] = theme
+        files[f"layouts/{path.name}"] = dump(layout)
+    for folder in sorted(p for p in APP.iterdir() if p.is_dir() and not p.name.startswith(".")):
+        if folder.name == "themes" or folder.name not in APP_DIRS:
+            files.update({f"{folder.name}/{rel}": data for rel, data in tree(folder).items()})
+    if read_json(APP / "programs.json") is not None:
+        files["programs.json"] = (APP / "programs.json").read_bytes()
+
+    settings = {k: v for k, v in read_json(APP / "settings.json", {}).items() if k not in cfg.get("skip_settings", [])}
+    settings = json.loads(json.dumps(settings).replace(f"{APP}/", ""))
+    notes = APP / "AGENTS.local.md"
+    return {
+        "pc_name": cfg["pc_name"],
+        "files": {k: base64.b64encode(v).decode() for k, v in files.items()},
+        "links": links,
+        "keys": own_keys(cfg),
+        "settings": settings,
+        "layout": read_json(APP / "shared.json", {}).get("layout"),
+        "notes": notes.read_text() if notes.exists() else None,
+        "warnings": warnings,
+    }
+
+
+def digest(payload):
+    text = json.dumps(payload, sort_keys=True).encode() + Path(__file__).read_bytes()
+    return hashlib.sha256(text).hexdigest()
+
+
+def send(cfg, payload):
+    source = Path(__file__).read_bytes()
+    boot = f"import sys;s=sys.stdin.buffer.read({len(source)});exec(compile(s,'herdr-sync','exec'),{{'__name__':'remote'}})"
+    # The Mac's login shell may be fish: a single-quoted argument reads the same there.
+    r = subprocess.run(
+        ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=10", cfg["host"],
+         f'/usr/bin/python3 -I -c "{boot}"'],
+        input=source + json.dumps(payload).encode(), capture_output=True, timeout=180)
+    if r.returncode:
+        lines = r.stderr.decode(errors="replace").strip().splitlines()
+        raise ConnectionError(lines[-1] if lines else f"ssh exited {r.returncode}")
+    return json.loads(r.stdout)
+
+
+def push(cfg, payload, dry=False):
+    """Returns True when the Mac now matches."""
+    result = send(cfg, {**payload, "dry": dry})
+    for kind in ("changed", "warnings", "pending"):
+        for line in result[kind]:
+            prefix = {"changed": "would change " if dry else "changed ", "warnings": "warning: ", "pending": "not done yet: "}[kind]
+            print(prefix + line, flush=True)
+    if not result["changed"] and not result["pending"]:
+        print(f"{cfg['host']} already matches", flush=True)
+    if dry:
+        return False
+    if not result["pending"]:
+        write_atomic(STATE / "pushed", digest(payload).encode())
+    return not result["pending"]
+
+
+def pushed():
+    try:
+        return (STATE / "pushed").read_text()
+    except FileNotFoundError:
+        return None
+
+
+def watch(cfg):
+    said, tried, tried_at = None, None, 0
+    while True:
+        problem = None
+        try:
+            payload = collect(cfg)
+            now = digest(payload)
+            if now != pushed() and (now != tried or time.time() - tried_at > RETRY):
+                time.sleep(SETTLE)  # let a run of saves finish
+                payload = collect(cfg)
+                tried, tried_at = digest(payload), time.time()
+                push(cfg, payload)
+        except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as e:
+            problem = str(e)  # a half-saved file, or the Mac is asleep: try again later
+        if problem and problem != said:
+            print(f"waiting: {problem}", flush=True)
+        said = problem or (said if tried and tried != pushed() else None)
+        time.sleep(POLL)
+
+
+# ---------------------------------------------------------------- on the Mac: apply
+
+def apply(p):
+    dry, changed, pending, warnings = p["dry"], [], [], list(p["warnings"])
+    cli = str(HOME / ".local/bin/herdr-app")
+    manifest = read_json(STATE / "manifest.json", {})
+    old_hashes = manifest.get("files", {})
+    backup = STATE / "backup" / time.strftime("%Y%m%d-%H%M%S")
+    sha = lambda data: hashlib.sha256(data).hexdigest()
+
+    def keep(path):
+        """Copy what is about to be replaced or removed into this run's backup."""
+        dest = backup / path.relative_to(APP)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_symlink():
+            dest.symlink_to(os.readlink(path))
+        else:
+            shutil.copy2(path, dest)
+
+    def put(rel, data):
+        path = APP / rel
+        current = path.read_bytes() if path.is_file() else None
+        if current == data:
+            return
+        changed.append(rel)
+        if current is not None and rel in old_hashes and sha(current) != old_hashes[rel]:
+            warnings.append(f"{rel} was edited on the Mac; replaced, old copy in {backup}")
+        if not dry:
+            if current is not None:
+                keep(path)
+            write_atomic(path, data)
+
+    files = {k: base64.b64decode(v) for k, v in p["files"].items()}
+    mods, failed = {}, set()
+    for rel, data in files.items():
+        if rel.startswith("mods/"):
+            _, name, inner = rel.split("/", 2)
+            mods.setdefault(name, {})[inner] = data
+
+    # Mods first: a layout may use them. Each changed one must pass Herdr's own check before it goes live.
+    for name, content in mods.items():
+        folder = APP / "mods" / name
+        if all((folder / i).is_file() and (folder / i).read_bytes() == d for i, d in content.items()):
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp) / name
+            for inner, data in content.items():
+                write_atomic(stage / inner, data)
+            check = subprocess.run([cli, "check", str(stage)], capture_output=True, text=True, timeout=60)
+            if check.returncode:
+                failed.add(name)
+                pending.append(f"mods/{name}: herdr-app check failed, left as it was: {(check.stdout + check.stderr).strip()[:400]}")
+                continue
+            if folder.is_symlink() or not folder.exists():
+                changed.append(f"mods/{name}/ (new)")
+                if not dry:
+                    if folder.is_symlink():
+                        keep(folder)
+                        folder.unlink()
+                    # Appear in one step, so the app never sees half a mod.
+                    ready = folder.with_name(f".{name}.herdr-sync")
+                    shutil.rmtree(ready, ignore_errors=True)
+                    ready.mkdir()
+                    for inner, data in content.items():
+                        write_atomic(ready / inner, data)
+                    ready.rename(folder)
+            else:
+                for inner, data in content.items():
+                    put(f"mods/{name}/{inner}", data)
+
+    for name, target in p["links"].items():
+        link, target = APP / "mods" / name, os.path.expanduser(target)
+        if not os.path.isdir(target):
+            pending.append(f"mods/{name}: {target} isn't on the Mac yet")
+        elif link.is_symlink() and os.readlink(link) == target:
+            pass
+        elif link.exists() and not link.is_symlink():
+            pending.append(f"mods/{name} is a real folder on the Mac; move it away so it can be linked")
+        else:
+            changed.append(f"mods/{name} -> {target}")
+            if not dry:
+                if link.is_symlink():
+                    link.unlink()
+                link.symlink_to(target)
+
+    for rel, data in files.items():
+        if not rel.startswith("mods/"):
+            put(rel, data)
+
+    # Settings: this list's values win; keys only the Mac has stay. Per-layout options merge by layout.
+    settings = read_json(APP / "settings.json", {})
+    merged = {k: v for k, v in settings.items() if k in p["settings"] or k not in manifest.get("settings", [])}
+    for key, value in p["settings"].items():
+        merged[key] = {**merged.get(key, {}), **value} if key == "layouts" else value
+    if merged != settings:
+        put("settings.json", dump(merged))
+
+    # Keys: drop what an earlier sync added, then add the current ones where the Mac doesn't use the key.
+    keys = read_json(APP / "keys.json", {})
+    before, synced = json.dumps(keys), []
+    for section, key, action in manifest.get("keys", []):
+        if keys.get(section, {}).get(key) == action:
+            del keys[section][key]
+    for section, linux, mac, action in p["keys"]:
+        bound = keys.setdefault(section, {})
+        key = next((k for k in (mac, linux) if bound.get(k, action) == action), None)
+        if key is None:
+            warnings.append(f"key {linux} ({action}): {mac} is already {bound[mac]} on the Mac; set another one under \"keys\" in config.json")
+        elif key not in bound:
+            bound[key] = action
+            synced.append([section, key, action])
+    if json.dumps(keys) != before:
+        put("keys.json", dump(keys))
+
+    # Notes for agents: only the part between the markers is ours.
+    begin, end = "<!-- herdr-sync:begin -->", "<!-- herdr-sync:end -->"
+    notes_path = APP / "AGENTS.local.md"
+    notes = notes_path.read_text() if notes_path.exists() else ""
+    outside = re.sub(re.escape(begin) + r".*?" + re.escape(end) + r"\n*", "", notes, flags=re.S)
+    if p["notes"] is not None:
+        head = (f"Synced from {p['pc_name']} by herdr-sync: change mods, layouts and keys there, not here. Notes for this Mac "
+                "go below the end marker. Keys written `ctrl-…` below are usually `cmd-…` here (see `keys.json`).\n\n")
+        body = f"{begin}\n{head}{p['notes'].strip()}\n{end}\n"
+        wanted = body + ("\n" + outside if outside.strip() else "")
+    else:
+        wanted = outside
+    if wanted != notes:
+        put("AGENTS.local.md", wanted.encode())
+
+    # Follow the PC's layout only when it changes there, so a different pick on the Mac holds until then.
+    layout, shown = p["layout"], read_json(APP / "shared.json", {}).get("layout")
+    switched = manifest.get("layout")
+    if layout and layout != switched:
+        if layout == shown:
+            switched = layout
+        elif failed:
+            pending.append(f"layout {layout}: waits for the mods above")
+        elif dry:
+            changed.append(f"shown layout: {shown} -> {layout}")
+        else:
+            time.sleep(1.5)  # the app reads new files within a second
+            r = subprocess.run([cli, "do", "layout.switch", json.dumps({"name": layout})], capture_output=True, text=True, timeout=30)
+            if r.returncode:
+                pending.append(f"layout {layout}: {(r.stdout + r.stderr).strip()[:200] or 'Herdr is not running'}")
+            else:
+                changed.append(f"shown layout: {shown} -> {layout}")
+                switched = shown = layout
+
+    # Remove what an earlier sync installed and the PC no longer has; everything goes to the backup first.
+    for rel in sorted(set(old_hashes) - set(files)):
+        path = APP / rel
+        if rel == f"layouts/{shown}.json":
+            pending.append(f"{rel}: gone on the PC but still shown on the Mac; switch layout there")
+            files[rel] = path.read_bytes() if path.is_file() else b""
+        elif path.is_file() and not any(q.is_symlink() for q in path.parents if APP in q.parents):
+            changed.append(f"{rel} (removed)")
+            if not dry:
+                keep(path)
+                path.unlink()
+                folder = path.parent
+                while folder.parent != APP and folder != APP:
+                    if any(not GENERATED.search(x.name) for x in folder.iterdir()):
+                        break
+                    shutil.rmtree(folder)  # only files the app generates are left
+                    folder = folder.parent
+    for name in manifest.get("links", []):
+        link = APP / "mods" / name
+        if name not in p["links"] and name not in mods and link.is_symlink():
+            changed.append(f"mods/{name} (link removed)")
+            if not dry:
+                link.unlink()
+
+    if not dry:
+        hashes = {}
+        for rel, data in files.items():
+            if rel.startswith("mods/") and rel.split("/")[1] in failed:
+                if rel in old_hashes:
+                    hashes[rel] = old_hashes[rel]
+            else:
+                hashes[rel] = sha(data)
+        write_atomic(STATE / "manifest.json", dump({
+            "files": hashes, "links": sorted(p["links"]), "keys": synced, "settings": sorted(p["settings"]), "layout": switched}))
+        for old in sorted((STATE / "backup").glob("*"))[:-20]:
+            shutil.rmtree(old)
+        if changed:
+            time.sleep(1.5)
+            r = subprocess.run([cli, "status"], capture_output=True, text=True, timeout=30)
+            if r.returncode == 0:
+                warnings += [f"Herdr on the Mac reports: {e if isinstance(e, str) else json.dumps(e)}" for e in json.loads(r.stdout).get("errors", [])]
+    return {"changed": changed, "pending": pending, "warnings": warnings}
+
+
+def main():
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command not in ("push", "diff", "watch"):
+        sys.exit(__doc__.strip())
+    cfg = read_json(CONF / "config.json")
+    if cfg is None:
+        sys.exit(f"{CONF}/config.json is missing: copy config.example.json there")
+    if command == "watch":
+        watch(cfg)
+    try:
+        payload = collect(cfg)
+        if command == "push" and "--force" not in sys.argv and digest(payload) == pushed():
+            print("nothing changed since the last push")
+            return
+        ok = push(cfg, payload, dry=command == "diff")
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as e:
+        sys.exit(f"herdr-sync: {e}")
+    sys.exit(0 if ok or command == "diff" else 1)
+
+
+if __name__ == "__main__":
+    main()
+elif __name__ == "remote":
+    print(json.dumps(apply(json.loads(sys.stdin.buffer.read()))))
