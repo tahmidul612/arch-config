@@ -84,6 +84,8 @@ Check: `pgrep sunshine` prints nothing and `punktfunk-host detect-conflicts` exi
 | Same game, Lutris pins a GPU (`gpu: card1`) | Lutris then forces NVIDIA PRIME render offload, meant for laptops with two GPUs | Remove the `gpu:` line from the game's Lutris YAML on a single-GPU machine |
 | Quitting a Lutris game is never detected, the stream stays on the game | A Lutris `postexit_command` that starts a tray app (AntiMicroX) never returns, so Lutris waits on it | Start the tray app detached: `postexit_command: systemd-run --user --collect --quiet /usr/bin/antimicrox --tray` |
 | Apps opened from the Plasma menu draw on the CPU long after gaming (Plex HTPC plays audio over a black screen) | A missed `game.exited` left the panel on `QT_QUICK_BACKEND=software`, and apps launched from the panel inherit it | `game-vram restore`, then restart the app. `game-vram-check.timer` does this within 5 minutes once no game is running |
+| A GOG game that needs GOG Galaxy for online play stops at the Galaxy library | Lutris runs `GalaxyClient.exe` with no arguments, so Galaxy waits for a click on the game | Use the [`gog-stream-launch`](#start-a-gog-galaxy-game-without-a-click) prefix |
+| The same game's stream ends seconds after launch, Lutris logs `return code: 255` | The last Galaxy was killed and left a lock file with its Wine PID; Wine reuses PIDs, so the new Galaxy thinks it is already running | `gog-stream-launch` deletes the stale lock before each start |
 
 Find a library id with `punktfunk-host library` (for example `lutris:8`).
 
@@ -116,6 +118,23 @@ Apps launched from the Plasma panel inherit its environment, so a panel stuck on
 Check: launch a game from the library, then `journalctl -t game-vram` shows the containers stopped and `plasmashell -> software rendering`. `pf-perf --vram` lists `plasmashell` at a few MiB.
 
 The lock screen keeps about 200 MiB while the session is locked. That is mostly its full-screen buffers for each monitor, and switching it to software rendering would also switch KWin's own Qt Quick effects, so it stays.
+
+## Start a GOG Galaxy game without a click
+
+Some GOG games (No Man's Sky) need GOG Galaxy running for multiplayer, so Lutris starts Galaxy and not the game. [`gog-stream-launch`](https://github.com/tahmidul612/arch-config/blob/main/tools/punktfunk/gog-stream-launch) is a Lutris command prefix that, only in a Punktfunk session, has Galaxy start the game, makes the MangoHud overlay transparent (its log is still written), and closes Galaxy when the game exits so the stream ends too. On the desktop the game starts as before.
+
+```bash
+install -Dm755 tools/punktfunk/gog-stream-launch ~/.local/bin/gog-stream-launch
+```
+
+Then in the game's Lutris YAML (`~/.local/share/lutris/games/`), with the `gogid` from the same file:
+
+```yaml
+system:
+  prefix_command: /home/<USER>/.local/bin/gog-stream-launch <GOG_ID> NMS.exe game-performance
+```
+
+Check: launch the game from the Punktfunk library. Galaxy shows briefly, then the game starts with no overlay.
 
 ## Tune a game to 60 fps
 
