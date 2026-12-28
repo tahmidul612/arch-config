@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Start a GOG game through GOG Galaxy without a click when Punktfunk launches it.
+# Set as the game's Lutris command prefix:
+#   gog-stream-launch <gog-id> <game.exe> [other prefix commands]
+# Lutris must run GalaxyClient.exe, which keeps online services working.
+#
+# In a Punktfunk library session it
+#   - asks Galaxy to start the game (/command=runGame) instead of opening its library
+#   - makes the MangoHud overlay fully transparent (no_display would also stop its log)
+#   - closes Galaxy once the game exits, so the stream ends with the game
+# Anywhere else it runs the command unchanged. Both ways it first clears a stale Galaxy lock.
+set -u
+if [ $# -lt 3 ]; then
+  echo "usage: gog-stream-launch <gog-id> <game.exe> <command...>" >&2
+  exit 2
+fi
+gog_id=$1 game_exe=$2
+shift 2
+
+# PIDs of a Windows program (argv[0] is its Windows path) running in this Wine prefix.
+pids_of() {
+  local pid argv0
+  for pid in $(pgrep -f -- "$1"); do
+    IFS= read -r -d '' argv0 2>/dev/null < "/proc/$pid/cmdline" || continue
+    [[ ${argv0//\\//} == [A-Za-z]:/*"/$1" ]] || continue
+    # Proton reports the prefix as <prefix> or <prefix>/pfx/
+    grep -qzE "^WINEPREFIX=" "/proc/$pid/environ" 2>/dev/null || continue
+    grep -qzF "WINEPREFIX=${WINEPREFIX:-}" "/proc/$pid/environ" && echo "$pid"
+  done
+}
+
+close_galaxy_after_game() {
+  local main=$1 seen=0 gone=0 exe
+  while kill -0 "$main" 2>/dev/null; do
+    if [ -n "$(pids_of "$game_exe")" ]; then
+      seen=1 gone=0
+    elif [ "$seen" = 1 ]; then
+      gone=$((gone + 1))   # wait ~10 s, in case the game restarts itself
+      if [ "$gone" -ge 5 ]; then
+        # Its helpers too: Proton waits ~30 s for them otherwise.
+        for exe in GalaxyClient.exe "GalaxyClient Helper.exe" GalaxyCommunication.exe \
+          GalaxyClientService.exe "GOG Galaxy Notifications Renderer.exe"; do
+          pids_of "$exe" | xargs -r kill 2>/dev/null
+        done
+        return
+      fi
+    fi
+    sleep 2
+  done
+}
+
+# A Galaxy that was killed (stream closed mid-game) leaves a lock file with its Wine PID.
+# Wine reuses PIDs, so the next Galaxy can match it, think it is already running, and quit.
+if [ -n "${WINEPREFIX:-}" ] && [ -z "$(pids_of GalaxyClient.exe)" ]; then
+  rm -f "$WINEPREFIX/drive_c/ProgramData/GOG.com/Galaxy/lock-files/GalaxyClient.exe-galaxy-client.lock"
+fi
+
+[ -n "${PUNKTFUNK_GAMESCOPE_WSI:-}" ] || exec "$@"
+
+export MANGOHUD_CONFIG=read_cfg,alpha=0,background_alpha=0
+close_galaxy_after_game $$ &
+exec "$@" /command=runGame "/gameId=$gog_id"
